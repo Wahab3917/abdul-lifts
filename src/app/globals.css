@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+/* Chalk & Iron. These are the only colours in the app. */
+@theme {
+  --color-*: initial;
+  --color-chalk: #edeae3;
+  --color-iron: #141414;
+  --color-surface: #1c1c1c;
+  --color-line: #2a2a2a;
+  --color-muted: #9c9a95;
+  --color-soft: #c9c6bf;
+  --color-red: #e8392e;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-barlow-condensed), ui-sans-serif, system-ui,
+    sans-serif;
+}
+
+@utility pt-safe {
+  padding-top: max(1.25rem, env(safe-area-inset-top));
+}
+
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@utility px-safe {
+  padding-left: max(1.25rem, env(safe-area-inset-left));
+  padding-right: max(1.25rem, env(safe-area-inset-right));
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  @apply bg-iron text-chalk font-sans antialiased;
+}
