@@ -1,7 +1,7 @@
 import { PageContainer } from "@/components/PageContainer";
-import { LogOutButton } from "@/components/LogOutButton";
+import { AccountLinks } from "@/components/AccountLinks";
 import { createClient } from "@/lib/supabase/server";
-import { InviteCoachForm } from "./InviteCoachForm";
+import { AddCoachForm } from "./AddCoachForm";
 
 export default async function SettingsPage() {
   const supabase = await createClient();
@@ -30,11 +30,11 @@ export default async function SettingsPage() {
         ) : (
           <p className="text-muted mt-2 text-[15px]">No coach yet.</p>
         )}
-        <InviteCoachForm />
+        <AddCoachForm />
       </section>
 
       <section className="border-line mt-10 border-t pt-6">
-        <LogOutButton />
+        <AccountLinks />
       </section>
     </PageContainer>
   );

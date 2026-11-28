@@ -1,0 +1,20 @@
+import Link from "next/link";
+import { logOut } from "@/app/actions/auth";
+
+const linkStyle = "text-soft flex min-h-11 items-center text-[17px] underline underline-offset-4";
+
+/** "Change password" and "Log out", for the lifter and the coach. */
+export function AccountLinks() {
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <Link href="/password" className={linkStyle}>
+        Change password
+      </Link>
+      <form action={logOut}>
+        <button type="submit" className={linkStyle}>
+          Log out
+        </button>
+      </form>
+    </div>
+  );
+}

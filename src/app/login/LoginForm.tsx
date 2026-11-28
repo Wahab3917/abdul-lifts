@@ -1,6 +1,5 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
 import { useActionState, useState } from "react";
 import { logIn } from "@/app/actions/auth";
 import { Button, Field, FormMessage } from "@/components/Form";
@@ -13,11 +12,6 @@ const tabs = [
 export function LoginForm() {
   const [tab, setTab] = useState<(typeof tabs)[number]["id"]>("lifter");
   const [state, action, pending] = useActionState(logIn, null);
-  const linkError = useSearchParams().get("error") === "link";
-
-  const message =
-    state?.error ??
-    (linkError ? "That invite link has expired or was already used. Ask Abdul for a new one." : null);
 
   return (
     <>
@@ -59,7 +53,7 @@ export function LoginForm() {
         <Button tone="red" type="submit" disabled={pending} className="mt-6">
           {pending ? "Logging in…" : "Log in"}
         </Button>
-        <FormMessage>{message}</FormMessage>
+        <FormMessage>{state?.error}</FormMessage>
       </form>
     </>
   );

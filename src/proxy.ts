@@ -1,10 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { hasSupabaseEnv, supabaseAnonKey, supabaseUrl } from "@/lib/env";
+import { hasSupabaseEnv, supabasePublishableKey, supabaseUrl } from "@/lib/env";
 
 // Paths anyone can open without logging in.
 function isPublicPath(path: string) {
-  return path === "/" || path === "/login" || path.startsWith("/auth/");
+  return path === "/" || path === "/login";
 }
 
 /**
@@ -16,7 +16,7 @@ export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   if (!hasSupabaseEnv) return response;
 
-  const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
+  const supabase = createServerClient(supabaseUrl, supabasePublishableKey, {
     cookies: {
       getAll() {
         return request.cookies.getAll();

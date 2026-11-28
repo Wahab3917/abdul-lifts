@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { PageContainer } from "@/components/PageContainer";
-import { LogOutButton } from "@/components/LogOutButton";
+import { AccountLinks } from "@/components/AccountLinks";
 import { requireCoach } from "@/lib/auth";
 
 async function CoachQueue() {
@@ -11,7 +11,7 @@ async function CoachQueue() {
         Logged in as {coach.name ?? "coach"}. Lifts to review will show here.
       </p>
       <div className="border-line mt-10 border-t pt-6">
-        <LogOutButton />
+        <AccountLinks />
       </div>
     </>
   );

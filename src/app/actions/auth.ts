@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export type FormState = { error?: string; ok?: string } | null;
 
-/** Email and password only. Accounts are created by hand (lifter) or by invite (coach). */
+/** Email and password only. The lifter account is created by hand; Abdul adds the coach from Settings. */
 export async function logIn(_prev: FormState, formData: FormData): Promise<FormState> {
   const email = String(formData.get("email") ?? "").trim();
   const password = String(formData.get("password") ?? "");
@@ -29,7 +29,7 @@ export async function logIn(_prev: FormState, formData: FormData): Promise<FormS
   redirect(homeFor(profile.role as Role));
 }
 
-/** New coaches land here from the invite email and choose a password. */
+/** Change password, from /password. */
 export async function setPassword(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUser();
   const password = String(formData.get("password") ?? "");

@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { setPassword } from "@/app/actions/auth";
 import { Button, Field, FormMessage } from "@/components/Form";
 
-export function SetPasswordForm() {
+export function PasswordForm() {
   const [state, action, pending] = useActionState(setPassword, null);
 
   return (
