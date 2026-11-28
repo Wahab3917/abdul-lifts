@@ -20,6 +20,8 @@ Package manager is pnpm (npm isn't installed on this machine). Next.js 16 with `
 - dev: `pnpm dev`
 - lint / typecheck: `pnpm lint` and `pnpm exec tsc --noEmit`
 - build: `pnpm build`
+- database: migrations in `supabase/migrations`, seed in `supabase/seed.sql`. Apply with `pnpm db:push` (linked remote project, includes seed). The user runs this, not Claude.
+- Access rules are in `supabase/migrations/*_rls.sql`. Anonymous visitors only get `public_home()`.
 - Run lint and typecheck before saying a task is done.
 
 ## Roles and access
@@ -72,7 +74,7 @@ The approved designs are screenshots in `design/` — match them.
 Colours (only these):
 - Chalk `#EDEAE3`: text, white lights, main buttons
 - Iron `#141414`: background. Steel greys: surface `#1C1C1C`, lines `#2A2A2A`, muted text `#9C9A95`, soft text `#C9C6BF`
-- Red `#E8392E`: one thing per screen (warnings, red lights, coach markers, current week, Sign in, Send to coach)
+- Red `#E8392E`: one thing per screen (warnings, red lights, coach markers, current week, Log in, Send to coach)
 
 Type: Barlow Condensed (700/800) for numbers and one big uppercase title per screen. Inter for everything else, sentence case.
 
@@ -80,7 +82,7 @@ Rules:
 - No card around every section. Use thin dividers; boxes only for videos, inputs and buttons.
 - No small uppercase grey labels above sections.
 - No middle-dot separators in text.
-- Plain copy ("Sign in", "Send to coach", "2 to review").
+- Plain copy ("Log in", "Send to coach", "2 to review").
 - One way of showing status per screen.
 - One dominant number per screen; supporting numbers smaller.
 - Lifts are told apart by name, never by colour. Meet lights are white or red.
@@ -88,7 +90,7 @@ Rules:
 
 ## Screens
 
-Lifter: Home (lifter), Home (public), Sign in, Training week, Day, Lift (with the Day sheet panel that slides up over the lower half while the video keeps playing), Upload, Peaks, Peak attempt.
+Lifter: Home (lifter), Home (public), Log in, Training week, Day, Lift (with the Day sheet panel that slides up over the lower half while the video keeps playing), Upload, Peaks, Peak attempt.
 Coach: Review queue, Review a lift (three lights, technique 1–10, tags, remark, markers, idea for next session), Desktop three-column review view.
 
 ## Working style
