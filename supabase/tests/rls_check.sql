@@ -1,6 +1,7 @@
 -- Access-rule checks. Run against a LOCAL database only:
---   docker exec -i supabase_db_abdul-lifts psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/rls_check.sql
+--   docker exec -i <local-db-container> psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/rls_check.sql
 -- Everything runs in one transaction and is rolled back. Any FAIL stops the run.
+-- Uses its own test block and week, so it works whether or not the sheet is synced.
 
 \set QUIET on
 begin;
@@ -14,14 +15,24 @@ insert into auth.users (id, email, aud, role) values
 update public.profiles set role = 'lifter', height_cm = 165 where id = '00000000-0000-0000-0000-00000000000a';
 update public.profiles set role = 'coach' where id = '00000000-0000-0000-0000-00000000000b';
 
+update public.weeks set is_current = false where is_current;
+insert into public.blocks (kind, number, name, sort_order) values ('cycle', 99, 'Test cycle', 99999);
+insert into public.weeks (block_id, sheet_name, number, position, is_current)
+select id, 'TEST W2', 2, 2, true from public.blocks where kind = 'cycle' and number = 99;
+insert into public.sync_runs (trigger, ok) values ('manual', true);
+
+create temp table test_day on commit drop as
 with d as (
   insert into public.days (week_id, number, lifter_note)
-  select id, 1, 'private note' from public.weeks where sheet_name = 'C3W2'
+  select id, 1, 'private note' from public.weeks where sheet_name = 'TEST W2'
   returning id
 )
+select id from d;
+grant select on test_day to anon, authenticated;
+
 insert into public.exercises (day_id, position, name, weight_kg, sets, reps, role)
 select d.id, p.position, p.name, p.kg, p.sets, p.reps, p.role::public.exercise_role
-from d, (values
+from test_day d, (values
   (0, 'Squat', 65, 1, '2', 'top'),
   (1, 'Squat', 58.5, 3, '5', 'followup'),
   (2, 'Leg press', null, 3, '10', 'accessory')
@@ -33,7 +44,7 @@ from (values
   ('00000000-0000-0000-0000-0000000000f1', 'sent.mp4', now()),
   ('00000000-0000-0000-0000-0000000000f2', 'unsent.mp4', null::timestamptz)
 ) as v (id, k, sent)
-join public.exercises e on e.name = 'Squat' and e.role = 'top';
+join public.exercises e on e.day_id = (select id from test_day) and e.name = 'Squat' and e.role = 'top';
 
 -- Anonymous -----------------------------------------------------------------
 set local role anon;
@@ -50,12 +61,18 @@ do $$ begin
 exception when insufficient_privilege then raise notice 'PASS anon cannot read days (notes)';
 end $$;
 
+do $$ begin
+  perform count(*) from public.sync_runs;
+  raise exception 'FAIL anon read sync runs';
+exception when insufficient_privilege then raise notice 'PASS anon cannot read sync runs';
+end $$;
+
 do $$ declare h jsonb := public.public_home();
 begin
   if (h->'peak'->>'squat')::numeric <> 85 or (h->>'height_cm')::numeric <> 165 then
     raise exception 'FAIL public_home peak/height: %', h;
   end if;
-  if (h->'week'->>'number')::int <> 2 or (h->'week'->>'weeks_in_block')::int <> 6 then
+  if (h->'week'->>'number')::int <> 2 or (h->'week'->>'weeks_in_block')::int <> 1 then
     raise exception 'FAIL public_home week: %', h->'week';
   end if;
   if (h->'week'->'days'->0->>'filmed')::int <> 1 or (h->'week'->'days'->0->>'total')::int <> 2 then
@@ -75,9 +92,13 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 set local role authenticated;
 
 do $$ begin
-  if (select count(*) from public.videos) <> 1 then raise exception 'FAIL coach video count'; end if;
+  if (select count(*) from public.videos where r2_key in ('sent.mp4', 'unsent.mp4')) <> 1 then
+    raise exception 'FAIL coach video count';
+  end if;
   raise notice 'PASS coach sees only the sent video';
-  if (select count(*) from public.exercises) <> 3 then raise exception 'FAIL coach exercise read'; end if;
+  if (select count(*) from public.exercises where day_id = (select id from test_day)) <> 3 then
+    raise exception 'FAIL coach exercise read';
+  end if;
   raise notice 'PASS coach reads the programme';
 end $$;
 
@@ -86,6 +107,17 @@ do $$ declare n int; begin
   get diagnostics n = row_count;
   if n <> 0 then raise exception 'FAIL coach updated % exercises', n; end if;
   raise notice 'PASS coach cannot edit exercises';
+end $$;
+
+do $$ begin
+  if (select count(*) from public.sync_runs) <> 0 then raise exception 'FAIL coach reads sync runs'; end if;
+  raise notice 'PASS coach cannot see sync runs';
+end $$;
+
+do $$ begin
+  perform public.sync_apply('{"weeks": []}'::jsonb);
+  raise exception 'FAIL coach ran sync_apply';
+exception when insufficient_privilege then raise notice 'PASS coach cannot run the sync';
 end $$;
 
 do $$ begin
@@ -142,12 +174,22 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 set local role authenticated;
 
 do $$ declare n int; begin
-  if (select count(*) from public.videos) <> 2 then raise exception 'FAIL lifter video count'; end if;
+  if (select count(*) from public.videos where r2_key in ('sent.mp4', 'unsent.mp4')) <> 2 then
+    raise exception 'FAIL lifter video count';
+  end if;
   raise notice 'PASS lifter sees all videos';
-  update public.exercises set notes = 'ok';
+  if (select count(*) from public.sync_runs) = 0 then raise exception 'FAIL lifter sync runs'; end if;
+  raise notice 'PASS lifter reads sync runs';
+  update public.exercises set notes = 'ok' where day_id = (select id from test_day);
   get diagnostics n = row_count;
   if n <> 3 then raise exception 'FAIL lifter updated % exercises', n; end if;
   raise notice 'PASS lifter edits the programme';
+end $$;
+
+do $$ begin
+  perform public.sync_apply('{"weeks": []}'::jsonb);
+  raise exception 'FAIL lifter ran sync_apply directly';
+exception when insufficient_privilege then raise notice 'PASS lifter cannot call sync_apply directly (server only)';
 end $$;
 
 do $$ begin

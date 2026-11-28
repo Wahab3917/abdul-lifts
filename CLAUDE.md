@@ -34,7 +34,8 @@ Package manager is pnpm (npm isn't installed on this machine). Next.js 16 with `
 ## The training spreadsheet
 
 - Lives in Wasiq's Dropbox. Abdul has a view-only shared link. Download it server-side by changing the link to `dl=1`. Store the link in `DROPBOX_SHEET_URL`.
-- Sheet (tab) names: `W1`–`W6` and `W4 (2)` (cycle 1), `C2W1`–`C2W6`, `C3W1`–`C3W6`, `Deload 1`–`Deload 3`, and `Notes ` (trailing space).
+- Sheet (tab) names: `W1`–`W6` (cycle 1), `C2W1`–`C2W6`, `C3W1`–`C3W6`, `Deload 1`–`Deload 3`, and `Notes ` (trailing space). `W4 (2)` is an old tab: skip it. The plan keeps changing, so derive blocks from tab names (`W<n>`, `C<c>W<n>`, `Deload <n>`) and skip anything else.
+- Maxes are per tab (deloads already use the next cycle's maxes). Cycle 1 has none, so show its percentages instead of weights.
 - Each week tab has blocks starting with a row whose column A is `Day 1`, `Day 2` or `Day 3`, followed by a header row: `Exercise | Weight | RPE | Set | Rep | Notes | Tonneage`. Day 3 in some tabs has a shorter header row; don't rely on it.
 - Training maxes are in columns I–J ("Data entry"): `Squat max`, `Bench max`, `Deadlift max`.
 - Weights are formulas (percent × max, back-offs as a percent off the top set). Read cached values; do not re-evaluate formulas.
@@ -43,7 +44,8 @@ Package manager is pnpm (npm isn't installed on this machine). Next.js 16 with `
 - `Rep` can be text (`AMRAP`). Keep it as a string.
 - Round displayed weights to 1 decimal; keep the raw value too.
 - **Sanity check:** if a main-lift weight is more than 1.5× that lift's training max, flag it, store the raw value, and show the value ÷ 10 with a warning. Known case: C3W2 Day 1 squat has `=(650/100)*J3` instead of 65.
-- Sync: a "Sync now" button plus a daily Vercel cron. Upsert by sheet name + day + row position. Never delete or overwrite videos, notes or reviews when re-syncing.
+- Sync: a "Sync now" button plus a daily Vercel cron (`/api/sync`, `CRON_SECRET`). Upsert weeks by sheet name, days by week + number, and exercises by day + name + role + occurrence (not row position, so inserted rows can't move videos). Never delete or overwrite videos, notes or reviews: rows that leave the sheet but have them are kept with `removed_at`.
+- Parser tests run on the real sheet from a scratch folder; the sheet's contents never go in the repo.
 
 ## Data (Supabase)
 

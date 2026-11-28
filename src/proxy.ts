@@ -4,7 +4,8 @@ import { hasSupabaseEnv, supabasePublishableKey, supabaseUrl } from "@/lib/env";
 
 // Paths anyone can open without logging in.
 function isPublicPath(path: string) {
-  return path === "/" || path === "/login";
+  // API routes check their own access (e.g. the cron secret).
+  return path === "/" || path === "/login" || path.startsWith("/api/");
 }
 
 /**
