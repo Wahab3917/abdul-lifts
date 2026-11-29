@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { FormMessage } from "@/components/Form";
+import { FormMessage, Spinner } from "@/components/Form";
 import { syncNow } from "./[sheet]/actions";
 
 /** "Sync now": pulls the latest spreadsheet from Dropbox. */
@@ -15,8 +15,10 @@ export function SyncButton({ lastSynced }: { lastSynced: string | null }) {
         <button
           type="submit"
           disabled={pending}
-          className="border-line text-chalk flex min-h-11 items-center rounded-xl border px-4 text-[15px] font-semibold disabled:opacity-60"
+          aria-busy={pending || undefined}
+          className="border-line text-chalk hover:border-muted flex min-h-11 items-center gap-2 rounded-xl border px-4 text-[15px] font-semibold active:scale-[0.97] disabled:opacity-60 disabled:active:scale-100"
         >
+          {pending && <Spinner />}
           {pending ? "Syncing…" : "Sync now"}
         </button>
       </div>

@@ -17,7 +17,7 @@ export function PasswordForm() {
         minLength={8}
         required
       />
-      <Button type="submit" disabled={pending} className="mt-6">
+      <Button type="submit" pending={pending} className="mt-6">
         {pending ? "Saving…" : "Save password"}
       </Button>
       <FormMessage>{state?.error}</FormMessage>

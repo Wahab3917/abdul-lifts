@@ -38,3 +38,104 @@ html {
 body {
   @apply bg-iron text-chalk font-sans antialiased;
 }
+
+/* Interaction: hover only where there's a mouse (Tailwind's hover: already
+   checks this); a quick press on every device; a chalk outline for keyboards. */
+@layer base {
+  a,
+  button,
+  summary {
+    -webkit-tap-highlight-color: transparent;
+    transition-property: color, background-color, border-color, opacity, transform, filter;
+    transition-duration: 150ms;
+    transition-timing-function: ease-out;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-chalk);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+}
+
+/* Placeholder shapes while a screen loads. */
+@utility skeleton {
+  border-radius: 6px;
+  background: linear-gradient(
+      90deg,
+      var(--color-surface) 0%,
+      var(--color-line) 50%,
+      var(--color-surface) 100%
+    )
+    0 0 / 200% 100%;
+  animation: skeleton-shimmer 1.4s linear infinite;
+}
+
+@keyframes skeleton-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+/* Preloader on the public home page: the bar draws, plates load, name rises,
+   then it fades out. Hidden on repeat visits (see Preloader.tsx). */
+.preloader {
+  animation: preloader-out 350ms ease-in 1550ms forwards;
+}
+.preloaded .preloader {
+  display: none;
+}
+.preloader-bar {
+  stroke-dasharray: 200;
+  stroke-dashoffset: 200;
+  animation: preloader-draw 350ms ease-out forwards;
+}
+.preloader-plate {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scaleY(0);
+  animation: preloader-plate 220ms cubic-bezier(0.3, 1.4, 0.6, 1) forwards;
+}
+.preloader-name {
+  opacity: 0;
+  animation: preloader-rise 300ms ease-out 850ms forwards;
+}
+
+@keyframes preloader-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes preloader-plate {
+  to {
+    transform: scaleY(1);
+  }
+}
+@keyframes preloader-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes preloader-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preloader {
+    display: none;
+  }
+  .skeleton {
+    animation: none;
+  }
+}

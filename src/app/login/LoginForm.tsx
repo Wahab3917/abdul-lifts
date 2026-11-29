@@ -24,7 +24,7 @@ export function LoginForm() {
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
             className={`-mb-px min-h-11 border-b-2 pb-2 text-[17px] font-semibold ${
-              tab === t.id ? "border-chalk text-chalk" : "text-muted border-transparent"
+              tab === t.id ? "border-chalk text-chalk" : "text-muted hover:text-soft border-transparent"
             }`}
           >
             {t.label}
@@ -50,7 +50,7 @@ export function LoginForm() {
           className="mt-5"
           required
         />
-        <Button tone="red" type="submit" disabled={pending} className="mt-6">
+        <Button tone="red" type="submit" pending={pending} className="mt-6">
           {pending ? "Logging in…" : "Log in"}
         </Button>
         <FormMessage>{state?.error}</FormMessage>

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 
 type Tab = {
@@ -71,13 +71,23 @@ function NavTab({ tab, active }: { tab: Tab; active: boolean }) {
     <Link
       href={tab.href}
       aria-current={active ? "page" : undefined}
-      className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-[15px] ${
-        active ? "text-chalk font-medium" : "text-muted"
+      className={`group flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-[15px] active:opacity-70 ${
+        active ? "text-chalk font-medium" : "text-muted hover:text-soft"
       }`}
     >
+      <NavTabLabel tab={tab} />
+    </Link>
+  );
+}
+
+/** Lights the tapped tab at once while its page loads. Must sit inside the Link. */
+function NavTabLabel({ tab }: { tab: Tab }) {
+  const { pending } = useLinkStatus();
+  return (
+    <span className={`contents ${pending ? "[&>*]:text-chalk" : ""}`}>
       {tab.icon}
       <span>{tab.label}</span>
-    </Link>
+    </span>
   );
 }
 
@@ -101,7 +111,7 @@ export function BottomNavView({ activeHref }: { activeHref: string | null }) {
             href="/upload"
             aria-label="Upload a lift"
             aria-current={isActive("/upload") ? "page" : undefined}
-            className="bg-chalk text-iron -mt-4 flex size-14 items-center justify-center rounded-full"
+            className="bg-chalk text-iron hover:bg-soft -mt-4 flex size-14 items-center justify-center rounded-full active:scale-95"
           >
             <svg {...iconProps} strokeWidth={2.2}>
               <path d="M12 5v14M5 12h14" />

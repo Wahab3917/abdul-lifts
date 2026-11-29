@@ -26,7 +26,7 @@ export function NoteForm({ dayId, note, sessionRpe }: Props) {
           <button
             type="button"
             onClick={() => setEditing(true)}
-            className="text-soft -mr-2 min-h-11 px-2 text-[16px] underline underline-offset-4"
+            className="text-soft hover:text-chalk active:opacity-70 -mr-2 min-h-11 px-2 text-[16px] underline underline-offset-4"
           >
             {note ? "Edit" : "Add"}
           </button>
@@ -62,13 +62,13 @@ export function NoteForm({ dayId, note, sessionRpe }: Props) {
             className="bg-surface border-line focus:border-muted mt-2 block h-[52px] w-28 rounded-xl border px-4 text-[17px] outline-none"
           />
           <div className="mt-5 flex gap-3">
-            <Button type="submit" disabled={pending} className="flex-1">
+            <Button type="submit" pending={pending} className="flex-1">
               {pending ? "Saving…" : "Save"}
             </Button>
             <button
               type="button"
               onClick={() => setEditing(false)}
-              className="text-soft min-h-11 px-4 text-[16px] underline underline-offset-4"
+              className="text-soft hover:text-chalk active:opacity-70 min-h-11 px-4 text-[16px] underline underline-offset-4"
             >
               Cancel
             </button>

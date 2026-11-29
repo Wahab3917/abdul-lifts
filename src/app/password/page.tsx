@@ -11,7 +11,7 @@ async function ChangePassword() {
       <PasswordForm />
       <Link
         href={user.role === "lifter" ? "/settings" : homeFor(user.role)}
-        className="text-soft mx-auto mt-5 flex min-h-11 w-fit items-center text-[17px] underline underline-offset-4"
+        className="text-soft hover:text-chalk active:opacity-70 mx-auto mt-5 flex min-h-11 w-fit items-center text-[17px] underline underline-offset-4"
       >
         Cancel
       </Link>

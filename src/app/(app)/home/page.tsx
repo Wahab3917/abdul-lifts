@@ -19,7 +19,7 @@ export default async function LifterHomePage() {
         <Link
           href="/settings"
           aria-label="Settings"
-          className="-mr-2 flex size-11 items-center justify-center"
+          className="hover:text-soft -mr-2 flex size-11 items-center justify-center active:opacity-70"
         >
           <svg
             width="28"

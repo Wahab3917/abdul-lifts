@@ -14,6 +14,8 @@ import {
 } from "@/lib/training";
 import { SyncButton } from "../SyncButton";
 import { makeCurrent } from "./actions";
+import { SubmitButton } from "./SubmitButton";
+import { WeekSwitcher } from "./WeekSwitcher";
 
 const sheetHref = (sheet: string) => `/training/${encodeURIComponent(sheet)}`;
 
@@ -28,7 +30,6 @@ export default async function WeekPage({ params }: { params: Promise<{ sheet: st
     getLastSync(),
   ]);
   const warnings = flagWarnings(week);
-  const isDeload = week.block.kind === "deload";
   const lastSynced = last?.finished_at
     ? last.ok
       ? `Synced ${timeAgo(last.finished_at)}`
@@ -37,96 +38,54 @@ export default async function WeekPage({ params }: { params: Promise<{ sheet: st
 
   return (
     <PageContainer>
-      <p className="text-muted mt-6 text-[17px]">
-        {isDeload ? `After Cycle ${week.block.number}` : week.block.name}
-        {week.is_current && ", this week"}
-      </p>
-      <h1 className="font-display text-[64px] leading-[0.95] font-extrabold uppercase">
-        {isDeload ? "Deload" : `Week ${week.number}`}
-      </h1>
-
-      <nav aria-label="Weeks" className="border-line mt-6 flex gap-5 overflow-x-auto border-b">
-        {tabs.map((t) => {
-          const selected = t.sheet_name === week.sheet_name;
-          return (
-            <Link
-              key={t.sheet_name}
-              href={sheetHref(t.sheet_name)}
-              aria-current={selected ? "page" : undefined}
-              className={`font-display -mb-px flex min-h-11 shrink-0 items-center border-b-2 text-[22px] font-bold ${
-                selected ? "border-chalk text-chalk" : "text-muted border-transparent"
-              }`}
+      <WeekSwitcher
+        sheet={week.sheet_name}
+        cycleNumber={week.block.number}
+        tabs={tabs}
+        cycles={cycles}
+      >
+        {warnings.length > 0 && (
+          <div role="alert" className="mt-6 flex gap-3">
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinejoin="round"
+              className="text-red mt-0.5 shrink-0"
+              aria-hidden="true"
             >
-              {t.label}
-            </Link>
-          );
-        })}
-      </nav>
-
-      {warnings.length > 0 && (
-        <div role="alert" className="mt-6 flex gap-3">
-          <svg
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinejoin="round"
-            className="text-red mt-0.5 shrink-0"
-            aria-hidden="true"
-          >
-            <path d="M12 3 2 20h20L12 3z" />
-            <path d="M12 10v4M12 17v.5" strokeLinecap="round" />
-          </svg>
-          <p className="text-[16px] leading-snug">
-            {warnings.map((w) => (
-              <span key={w.where}>
-                The sheet has {w.where} at {w.raw} kg. Showing {w.shown} until your coach fixes it.{" "}
-              </span>
-            ))}
-          </p>
-        </div>
-      )}
-
-      {week.days.map((day) => (
-        <DaySummary key={day.id} day={day} sheet={week.sheet_name} />
-      ))}
-      {week.days.length === 0 && (
-        <p className="text-muted mt-8 text-[15px]">Nothing in this tab yet. Try syncing.</p>
-      )}
-
-      <div className="mt-10 space-y-6">
-        {!week.is_current && (
-          <form action={makeCurrent.bind(null, week.sheet_name)}>
-            <button
-              type="submit"
-              className="bg-chalk text-iron flex min-h-[52px] w-full items-center justify-center rounded-xl text-[17px] font-semibold"
-            >
-              Make this week current
-            </button>
-          </form>
+              <path d="M12 3 2 20h20L12 3z" />
+              <path d="M12 10v4M12 17v.5" strokeLinecap="round" />
+            </svg>
+            <p className="text-[16px] leading-snug">
+              {warnings.map((w) => (
+                <span key={w.where}>
+                  The sheet has {w.where} at {w.raw} kg. Showing {w.shown} until your coach fixes it.{" "}
+                </span>
+              ))}
+            </p>
+          </div>
         )}
-        <SyncButton lastSynced={lastSynced} />
-      </div>
 
-      {cycles.length > 1 && (
-        <nav aria-label="Cycles" className="border-line mt-8 flex flex-wrap gap-x-6 border-t pt-4">
-          {cycles.map((c) =>
-            c.firstSheet ? (
-              <Link
-                key={c.number}
-                href={sheetHref(c.firstSheet)}
-                className={`flex min-h-11 items-center text-[15px] ${
-                  c.number === week.block.number ? "text-chalk font-semibold" : "text-muted"
-                }`}
-              >
-                {c.name}
-              </Link>
-            ) : null,
+        {week.days.map((day) => (
+          <DaySummary key={day.id} day={day} sheet={week.sheet_name} />
+        ))}
+        {week.days.length === 0 && (
+          <p className="text-muted mt-8 text-[15px]">Nothing in this tab yet. Try syncing.</p>
+        )}
+
+        <div className="mt-10 space-y-6">
+          {!week.is_current && (
+            <form action={makeCurrent.bind(null, week.sheet_name)}>
+              <SubmitButton pendingText="Making current…">Make this week current</SubmitButton>
+            </form>
           )}
-        </nav>
-      )}
+          <SyncButton lastSynced={lastSynced} />
+        </div>
+      </WeekSwitcher>
     </PageContainer>
   );
 }
@@ -147,7 +106,7 @@ function DaySummary({ day, sheet }: { day: DayData; sheet: string }) {
     <section className="border-line border-b py-6">
       <Link
         href={`${sheetHref(sheet)}/day/${day.number}`}
-        className="flex min-h-11 items-baseline justify-between gap-4"
+        className="hover:bg-surface -mx-3 flex min-h-11 items-baseline justify-between gap-4 rounded-xl px-3 py-1 active:scale-[0.99]"
       >
         <h2 className="text-[22px] font-semibold">
           Day {day.number}

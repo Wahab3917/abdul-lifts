@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { logOut } from "@/app/actions/auth";
 
-const linkStyle = "text-soft flex min-h-11 items-center text-[17px] underline underline-offset-4";
+const linkStyle = "text-soft hover:text-chalk active:opacity-70 flex min-h-11 items-center text-[17px] underline underline-offset-4";
 
 /** "Change password" and "Log out", for the lifter and the coach. */
 export function AccountLinks() {

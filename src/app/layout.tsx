@@ -27,8 +27,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
+    // suppressHydrationWarning: the preloader script adds a class to <html> before hydration.
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${inter.variable} ${barlowCondensed.variable} h-full`}
     >
       <body className="min-h-full">{children}</body>

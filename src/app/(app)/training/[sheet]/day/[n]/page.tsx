@@ -24,7 +24,7 @@ export default async function DayPage({ params }: { params: Params }) {
     <PageContainer>
       <Link
         href={`/training/${encodeURIComponent(week.sheet_name)}`}
-        className="text-soft -ml-1 flex min-h-11 w-fit items-center gap-2 text-[17px]"
+        className="text-soft hover:text-chalk active:opacity-70 -ml-1 flex min-h-11 w-fit items-center gap-2 text-[17px]"
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <path d="m15 5-7 7 7 7" strokeLinecap="round" strokeLinejoin="round" />
@@ -73,7 +73,7 @@ export default async function DayPage({ params }: { params: Params }) {
 
       {extras.length > 0 && (
         <details className="border-line group mt-8 border-t">
-          <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between text-[19px] font-semibold">
+          <summary className="hover:text-soft flex min-h-14 cursor-pointer list-none items-center justify-between text-[19px] font-semibold">
             {extras.length} {extras.length === 1 ? "accessory" : "accessories"}
             <svg
               width="22"

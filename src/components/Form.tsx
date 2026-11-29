@@ -22,14 +22,32 @@ export function Field({ label, id, className = "", ...input }: FieldProps) {
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   /** "red" only for the one red action on a screen (Log in, Send to coach). */
   tone?: "chalk" | "red";
+  /** Shows a spinner and disables the button while its action runs. */
+  pending?: boolean;
 };
 
-export function Button({ tone = "chalk", className = "", ...button }: ButtonProps) {
-  const colours = tone === "red" ? "bg-red text-iron" : "bg-chalk text-iron";
+export function Button({ tone = "chalk", pending = false, className = "", children, disabled, ...button }: ButtonProps) {
+  const colours =
+    tone === "red" ? "bg-red text-iron hover:brightness-110" : "bg-chalk text-iron hover:bg-soft";
   return (
     <button
-      className={`${colours} flex min-h-[52px] w-full items-center justify-center rounded-xl px-5 text-[18px] font-semibold disabled:opacity-60 ${className}`}
+      className={`${colours} flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-xl px-5 text-[18px] font-semibold active:scale-[0.98] disabled:opacity-60 disabled:active:scale-100 ${className}`}
+      disabled={disabled || pending}
+      aria-busy={pending || undefined}
       {...button}
+    >
+      {pending && <Spinner />}
+      {children}
+    </button>
+  );
+}
+
+/** Small turning ring in the text colour, for buttons that are working. */
+export function Spinner() {
+  return (
+    <span
+      aria-hidden="true"
+      className="size-4 shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent"
     />
   );
 }

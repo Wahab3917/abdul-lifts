@@ -19,7 +19,7 @@ export function AddCoachForm() {
         className="mt-5"
         required
       />
-      <Button type="submit" disabled={pending} className="mt-6">
+      <Button type="submit" pending={pending} className="mt-6">
         {pending ? "Adding…" : "Add coach"}
       </Button>
 

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { LifterIllustration } from "@/components/LifterIllustration";
 import { PageContainer } from "@/components/PageContainer";
+import { Preloader } from "@/components/Preloader";
 import { WeekSection } from "@/components/WeekSection";
 import { Wordmark } from "@/components/Wordmark";
 import { dots } from "@/lib/dots";
@@ -28,13 +29,14 @@ export default async function PublicHome() {
 
   return (
     <PageContainer wide className="pb-[max(2.5rem,env(safe-area-inset-bottom))]">
+      <Preloader />
       <header className="flex items-center justify-between">
         <h1>
           <Wordmark />
         </h1>
         <Link
           href="/login"
-          className="-mr-2 flex min-h-11 items-center px-2 text-[16px] font-medium"
+          className="hover:text-soft -mr-2 flex min-h-11 items-center px-2 text-[16px] font-medium active:opacity-70"
         >
           Log in
         </Link>
