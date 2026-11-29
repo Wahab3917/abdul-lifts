@@ -43,36 +43,32 @@ export function SheetTable({
 }) {
   const showKg = rows.some((r) => r.kg !== null);
   const showRpe = !hideRpe && rows.some((r) => r.rpe !== null);
-  const cols = [
-    "1.25rem",
-    "minmax(0,1fr)",
-    showKg ? "3rem" : null,
-    "auto",
-    showRpe ? "2rem" : null,
-  ]
+  // One grid for the header and every row (CSS subgrid), so each column is as wide as
+  // its widest cell and the numbers line up under their headings.
+  const cols = ["auto", "minmax(0,1fr)", showKg ? "auto" : null, "auto", showRpe ? "auto" : null]
     .filter(Boolean)
     .join(" ");
-  const grid = "grid items-baseline gap-x-3 sm:gap-x-6";
+  const row = "col-span-full grid grid-cols-subgrid items-baseline";
   const panel = on === "page" ? "bg-surface" : "bg-iron";
 
   return (
-    <div>
-      <div className={`${grid} text-muted px-4 pb-2 text-[14px]`} style={{ gridTemplateColumns: cols }}>
+    <div className="grid gap-x-4 sm:gap-x-6" style={{ gridTemplateColumns: cols }}>
+      {/* 17px = the rows' 16px padding + the panel's 1px border, so edges match too. */}
+      <div className={`${row} text-muted px-[17px] pb-2 text-[14px]`}>
         <span aria-hidden="true" />
         <span>Exercise</span>
         {showKg && <span className="text-right">kg</span>}
         <span className="text-right">Sets × reps</span>
         {showRpe && <span className="text-right">RPE</span>}
       </div>
-      <ol className={`${panel} border-line overflow-hidden rounded-2xl border`}>
+      <ol className={`${panel} border-line col-span-full grid grid-cols-subgrid overflow-hidden rounded-2xl border`}>
         {rows.map((r, i) => (
           <li
             key={r.id}
             aria-current={r.current ? "true" : undefined}
-            className={`${grid} even:bg-line/45 px-4 py-3.5 ${r.current ? "shadow-[inset_3px_0_0_var(--color-chalk)]" : ""}`}
-            style={{ gridTemplateColumns: cols }}
+            className={`${row} even:bg-line/45 px-4 py-3.5 ${r.current ? "shadow-[inset_3px_0_0_var(--color-chalk)]" : ""}`}
           >
-            <span className="font-display text-muted text-[18px] font-bold tabular-nums">{i + 1}</span>
+            <span className="font-display text-muted min-w-5 text-[18px] font-bold tabular-nums">{i + 1}</span>
             <div className="min-w-0">
               <p className="text-[17px] leading-snug">
                 {r.name}

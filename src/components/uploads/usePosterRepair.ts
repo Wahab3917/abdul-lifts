@@ -36,24 +36,22 @@ export function usePosterRepair(videoId: string | null, posterUrl: string | null
 
   useEffect(() => {
     if (!videoId || !videoUrl || tried.has(videoId)) return;
+    // Marked before starting and never cancelled: React runs effects twice in
+    // development, and cancelling the first run left the repair undone.
     tried.add(videoId);
-    let cancelled = false;
 
     void (async () => {
       if (posterUrl && !(await posterIsBlank(posterUrl))) return;
       const jpeg = await posterFromUrl(corsUrl(videoUrl));
-      if (!jpeg || cancelled) return;
+      if (!jpeg) return;
       const { key, url } = await postJson<{ key: string; url: string }>(`/api/uploads/${videoId}/poster`, { step: "url" });
       const put = await fetch(url, { method: "PUT", headers: { "content-type": "image/jpeg" }, body: jpeg });
       if (!put.ok) return;
       await postJson(`/api/uploads/${videoId}/poster`, { step: "done", key });
-      if (!cancelled) router.refresh();
+      router.refresh();
     })().catch(() => {
       // Best effort: the thumbnail falls back to a frame of the video anyway.
     });
 
-    return () => {
-      cancelled = true;
-    };
   }, [videoId, posterUrl, videoUrl, router]);
 }
