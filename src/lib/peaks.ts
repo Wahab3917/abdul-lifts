@@ -35,8 +35,8 @@ export type Attempt = {
   planned_alt_kg: number[];
   flagged: boolean;
   planned_raw: string | null;
-  lights: boolean[] | null;
-  red_reasons: (string | null)[] | null;
+  /** Abdul's result: made it, missed it, or not recorded yet. */
+  made: boolean | null;
   video: AttemptVideo | null;
 };
 
@@ -54,11 +54,6 @@ export type Peak = {
 /** The weight to show for an attempt: what was taken, else the plan. */
 export const attemptKg = (a: Pick<Attempt, "kg" | "planned_kg">) => a.kg ?? a.planned_kg;
 
-/** Good lift: two or three white lights. Null until judged. */
-export function goodLift(lights: boolean[] | null) {
-  if (!lights || lights.length !== 3) return null;
-  return lights.filter(Boolean).length >= 2;
-}
 
 /** "105 or 115" when the 3rd has a backup choice. */
 export function plannedText(a: Pick<Attempt, "planned_kg" | "planned_alt_kg">) {
@@ -68,13 +63,13 @@ export function plannedText(a: Pick<Attempt, "planned_kg" | "planned_alt_kg">) {
 
 export const kgText = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
-/** The heaviest good lift of a lift's attempts, or null. */
+/** The heaviest made attempt of a lift, or null. */
 export function bestAttempt(attempts: Attempt[], lift: Lift) {
-  const good = attempts.filter((a) => a.lift === lift && a.kg !== null && goodLift(a.lights));
+  const good = attempts.filter((a) => a.lift === lift && a.kg !== null && a.made === true);
   return good.sort((x, y) => (y.kg ?? 0) - (x.kg ?? 0))[0] ?? null;
 }
 
-const ATTEMPT_FIELDS = `id, lift, attempt, kg, planned_kg, planned_alt_kg, planned_raw, flagged, lights, red_reasons, removed_at,
+const ATTEMPT_FIELDS = `id, lift, attempt, kg, planned_kg, planned_alt_kg, planned_raw, flagged, made, removed_at,
   video:videos!peak_attempts_video_id_fkey(id, r2_key, poster_key, duration_s, sent_at, uploaded_at, lifter_note,
     reviews(id, lights, technique, remark, next_idea, seen_at))`;
 

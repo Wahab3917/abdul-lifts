@@ -4,7 +4,6 @@ import { createClient } from "@/lib/supabase/server";
 import {
   bestAttempt,
   getPeaks,
-  goodLift,
   kgText,
   LIFT_NAMES,
   LIFTS,
@@ -37,7 +36,7 @@ async function cycleMaxBefore(sortOrder: number, lift: Lift) {
   return w ? { name: w.blocks.name, kg: Number(w[column]) } : null;
 }
 
-/** One meet attempt: video, the kg, three lights with reasons, the lift's attempts, stats, notes. */
+/** One peak attempt: video, the kg taken, made or missed, the lift's attempts, stats, notes. */
 export default async function AttemptPage({ params }: { params: Params }) {
   // Signs video links (reads the clock), so it renders per request.
   await connection();
@@ -77,8 +76,7 @@ export default async function AttemptPage({ params }: { params: Params }) {
       planned={attempt ? plannedText(attempt) : null}
       initial={{
         kg: attempt?.kg !== null && attempt?.kg !== undefined ? String(attempt.kg) : attempt?.planned_kg ? String(attempt.planned_kg) : "",
-        lights: attempt?.lights ?? [null, null, null],
-        reasons: attempt?.red_reasons ?? [null, null, null],
+        made: attempt?.made ?? null,
         note: video?.lifter_note ?? "",
       }}
       isBest={!!best && best.id === attempt?.id}
@@ -99,7 +97,8 @@ export default async function AttemptPage({ params }: { params: Params }) {
         href: `/peaks/${number}/${lift}/${i + 1}`,
         kg: x ? (x.kg !== null ? kgText(x.kg) : plannedText(x)) : null,
         planned: !!x && x.kg === null,
-        lights: x?.lights ?? null,
+        made: x?.made ?? null,
+        hasVideo: !!x?.video,
         current: i + 1 === attemptNo,
       }))}
       stats={stats}
@@ -116,7 +115,6 @@ export default async function AttemptPage({ params }: { params: Params }) {
             }
           : null
       }
-      goodNow={goodLift(attempt?.lights ?? null)}
     />
   );
 }

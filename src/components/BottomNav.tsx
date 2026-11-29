@@ -111,7 +111,7 @@ export function BottomNavView({ activeHref }: { activeHref: string | null }) {
             href="/upload"
             aria-label="Upload a lift"
             aria-current={isActive("/upload") ? "page" : undefined}
-            className="bg-chalk text-iron hover:bg-soft -mt-4 flex size-14 items-center justify-center rounded-full active:scale-95"
+            className="bg-chalk text-iron hover:bg-soft flex size-14 items-center justify-center rounded-full active:scale-95"
           >
             <svg {...iconProps} strokeWidth={2.2}>
               <path d="M12 5v14M5 12h14" />

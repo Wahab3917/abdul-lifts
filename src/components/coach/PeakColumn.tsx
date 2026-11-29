@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LightsDots } from "@/components/LightsDots";
+import { VideoMark } from "@/components/peaks/VideoMark";
 import { kgText, LIFT_NAMES, LIFTS, ORDINALS, plannedText, type Peak } from "@/lib/peaks";
 
 /** Desktop left column when reviewing a meet attempt: that peak's attempts, lift by lift. */
@@ -19,7 +19,10 @@ export function PeakColumn({ peak, currentVideoId }: { peak: Peak; currentVideoI
                 <>
                   <span className="w-10">{ORDINALS[n - 1]}</span>
                   <span className="font-display flex-1 text-[17px] font-bold">{kg ? `${kg} kg` : "–"}</span>
-                  <LightsDots lights={a?.lights ?? null} size="sm" />
+                  {a?.video && <VideoMark />}
+                  <span className="text-muted text-[14px]">
+                    {a?.made === true ? "Made" : a?.made === false ? "Missed" : ""}
+                  </span>
                 </>
               );
               const current = a?.video?.id === currentVideoId;

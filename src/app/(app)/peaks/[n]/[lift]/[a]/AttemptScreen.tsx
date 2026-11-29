@@ -6,14 +6,13 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Spinner } from "@/components/Form";
 import { LightsDots } from "@/components/LightsDots";
 import { PageContainer } from "@/components/PageContainer";
+import { VideoMark } from "@/components/peaks/VideoMark";
 import { Player } from "@/components/player/Player";
 import { atSlot, isActive, uploadStatus, useUpload, useUploads } from "@/components/uploads/UploadProvider";
 import { cleanDecimal } from "@/lib/decimal";
 import type { Lift } from "@/lib/peaks";
 import { markReviewsSeen } from "@/app/(app)/videos/[id]/actions";
 import { ensureAttempt, saveAttempt } from "../../../actions";
-
-type Light = boolean | null;
 
 type Props = {
   peakNumber: number;
@@ -24,11 +23,11 @@ type Props = {
   backHref: string;
   /** "105 or 115" from the sheet. */
   planned: string | null;
-  initial: { kg: string; lights: Light[]; reasons: (string | null)[]; note: string };
+  initial: { kg: string; made: boolean | null; note: string };
   isBest: boolean;
   bestLabel: string;
   video: { id: string; src: string | null; poster: string | null; durationS: number | null; sent: boolean } | null;
-  rows: { n: number; href: string; kg: string | null; planned: boolean; lights: boolean[] | null; current: boolean }[];
+  rows: { n: number; href: string; kg: string | null; planned: boolean; made: boolean | null; hasVideo: boolean; current: boolean }[];
   stats: { value: string; label: string }[];
   coach: {
     id: string;
@@ -39,14 +38,11 @@ type Props = {
     lights: boolean[] | null;
     technique: number | null;
   } | null;
-  goodNow: boolean | null;
 };
 
-const SIDES = ["Left", "Head", "Right"] as const;
-const REASONS = ["Depth", "Lockout", "Press call", "Soft knees", "Rack call", "Down early", "Other"];
 const ORD = ["1st", "2nd", "3rd"];
 
-/** A meet attempt: film it, record the kg and the three lights (with red reasons), send it. */
+/** A peak attempt: film it, record the kg taken and whether it was made, send it to the coach. */
 export function AttemptScreen(props: Props) {
   const router = useRouter();
   const { start } = useUploads();
@@ -56,8 +52,7 @@ export function AttemptScreen(props: Props) {
   const uploading = isActive(upload);
 
   const [kg, setKg] = useState(props.initial.kg);
-  const [lights, setLights] = useState<Light[]>(props.initial.lights);
-  const [reasons, setReasons] = useState<(string | null)[]>(props.initial.reasons);
+  const [made, setMade] = useState<boolean | null>(props.initial.made);
   const [note, setNote] = useState(props.initial.note);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -73,12 +68,6 @@ export function AttemptScreen(props: Props) {
     setSaved(false);
     setError(null);
   };
-  const tapLight = (i: number) => {
-    touch();
-    setLights((l) => l.map((x, j) => (j === i ? (x === null ? true : !x) : x)));
-  };
-  const judged = lights.every((l) => l !== null);
-  const white = lights.filter((l) => l === true).length;
 
   // The picker must open straight from the tap (phones block it after a wait), so the
   // attempt's row is made once a file is chosen, then the upload starts.
@@ -101,7 +90,7 @@ export function AttemptScreen(props: Props) {
   const save = () => {
     touch();
     startTransition(async () => {
-      const r = await saveAttempt(props.peakNumber, props.lift, props.attemptNo, { kg, lights, reasons, note, send });
+      const r = await saveAttempt(props.peakNumber, props.lift, props.attemptNo, { kg, made, note, send });
       if (!r.ok) return setError(r.error);
       setAttemptId(r.attemptId);
       startTransition(() => {
@@ -226,51 +215,35 @@ export function AttemptScreen(props: Props) {
         </div>
 
         <section className="mt-8">
-          <h2 className="text-[19px] font-semibold">Judges’ lights</h2>
-          <p className="text-muted text-[15px]">What the three judges gave at the meet.</p>
-          <div className="mt-4 grid grid-cols-3 gap-4">
-            {lights.map((l, i) => (
-              <div key={i} className="flex flex-col items-center">
+          <h2 className="text-[19px] font-semibold">Result</h2>
+          <div className="mt-3 grid grid-cols-2 gap-3" role="radiogroup" aria-label="Result">
+            {([
+              [true, "Made it"],
+              [false, "Missed"],
+            ] as const).map(([value, text]) => {
+              const on = made === value;
+              return (
                 <button
+                  key={text}
                   type="button"
-                  onClick={() => tapLight(i)}
-                  aria-label={`${SIDES[i]} light: ${l === null ? "not set" : l ? "white" : "red"}`}
-                  className={`size-24 rounded-full active:scale-95 ${
-                    l === null ? "border-muted border-2 border-dashed" : l ? "bg-chalk" : "bg-red"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => {
+                    touch();
+                    setMade(on ? null : value);
+                  }}
+                  className={`min-h-14 rounded-xl border text-[18px] font-semibold active:scale-[0.98] ${
+                    on ? "bg-chalk text-iron border-chalk" : "border-line hover:border-muted"
                   }`}
-                />
-                <p className="text-muted mt-2 text-[15px]">
-                  {SIDES[i]}
-                  {l === false && reasons[i] ? `: ${reasons[i]!.toLowerCase()}` : ""}
-                </p>
-                {l === false && (
-                  <select
-                    aria-label={`Why ${SIDES[i].toLowerCase()} gave red`}
-                    value={reasons[i] ?? ""}
-                    onChange={(e) => {
-                      touch();
-                      setReasons((r) => r.map((x, j) => (j === i ? e.target.value || null : x)));
-                    }}
-                    className="bg-surface border-line mt-2 min-h-11 w-full rounded-xl border px-2 text-[15px]"
-                  >
-                    <option value="">Reason</option>
-                    {REASONS.map((r) => (
-                      <option key={r} value={r}>
-                        {r}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </div>
-            ))}
+                >
+                  {text}
+                </button>
+              );
+            })}
           </div>
-          {judged ? (
-            <p className="font-display mt-5 text-center text-[36px] leading-none font-extrabold uppercase">
-              {white >= 2 ? "Good lift" : "No lift"}
-            </p>
-          ) : (
-            <p className="text-muted mt-5 text-center text-[15px]">Tap a light for white, again for red.</p>
-          )}
+          <p className="text-muted mt-2 text-[15px]">
+            {made === null ? "Leave it blank until you’ve done it." : "Your bests come from the attempts you made."}
+          </p>
         </section>
 
         <ul className="border-line mt-8 border-t">
@@ -279,13 +252,16 @@ export function AttemptScreen(props: Props) {
               <Link
                 href={r.href}
                 aria-current={r.current ? "page" : undefined}
-                className={`-mx-3 flex min-h-14 items-center gap-6 px-3 ${r.current ? "bg-surface" : "hover:bg-surface"}`}
+                className={`flex min-h-14 items-center gap-6 px-3 ${r.current ? "bg-surface" : "hover:bg-surface"}`}
               >
                 <span className="text-muted w-8 text-[15px]">{ORD[r.n - 1]}</span>
                 <span className={`font-display flex-1 text-[24px] font-bold ${r.planned ? "text-muted" : ""}`}>
                   {r.kg ? `${r.kg} kg` : "–"}
                 </span>
-                <LightsDots lights={r.lights} />
+                {r.hasVideo && <VideoMark />}
+                <span className={`text-[15px] ${r.made === true ? "text-chalk" : "text-muted"}`}>
+                  {r.made === true ? "Made" : r.made === false ? "Missed" : ""}
+                </span>
               </Link>
             </li>
           ))}
@@ -316,7 +292,7 @@ export function AttemptScreen(props: Props) {
                 touch();
                 setNote(e.target.value);
               }}
-              placeholder="How it felt, what the judges said"
+              placeholder="How it felt, anything to check"
               className="bg-surface border-line placeholder:text-muted focus:border-muted mt-2 block w-full rounded-xl border p-4 text-[17px] outline-none"
             />
           ) : (

@@ -45,9 +45,8 @@ export async function ensureAttempt(peakNumber: number, lift: Lift, attempt: num
 
 export type AttemptInput = {
   kg: string;
-  /** Left, head, right: true white, false red, null not set. */
-  lights: (boolean | null)[];
-  reasons: (string | null)[];
+  /** Made it, missed, or not recorded yet. */
+  made: boolean | null;
   note: string;
   /** Also send the attempt's video to the coach (only once uploaded). */
   send: boolean;
@@ -59,12 +58,8 @@ export async function saveAttempt(peakNumber: number, lift: Lift, attempt: numbe
   const kgText = input.kg.trim();
   const kg = kgText === "" ? null : Number(kgText);
   if (kg !== null && (!Number.isFinite(kg) || kg < 20 || kg > 500)) return { ok: false, error: "Kg taken should be between 20 and 500, like 100." };
-  const set = input.lights.filter((l) => l !== null).length;
-  if (set !== 0 && set !== 3) return { ok: false, error: "Set all three lights, or none." };
-  const lights = set === 3 ? (input.lights as boolean[]) : null;
-  const reasons = lights
-    ? lights.map((white, i) => (white ? null : (input.reasons[i] ?? "").trim().slice(0, 40) || null))
-    : null;
+  const made = typeof input.made === "boolean" ? input.made : null;
+  if (made !== null && kg === null) return { ok: false, error: "Add the kg you took first." };
   const note = input.note.trim();
   if (note.length > 2000) return { ok: false, error: "Keep the note under 2,000 characters." };
 
@@ -74,7 +69,7 @@ export async function saveAttempt(peakNumber: number, lift: Lift, attempt: numbe
   const supabase = await createClient();
   const { data: row, error } = await supabase
     .from("peak_attempts")
-    .update({ kg: kg === null ? null : Math.round(kg * 10) / 10, lights, red_reasons: reasons })
+    .update({ kg: kg === null ? null : Math.round(kg * 10) / 10, made })
     .eq("id", ensured.attemptId)
     .select("video_id")
     .single();

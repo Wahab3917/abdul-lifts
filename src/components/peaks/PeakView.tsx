@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { LightsDots } from "@/components/LightsDots";
 import { PageContainer } from "@/components/PageContainer";
 import { SheetWarning } from "@/components/SheetWarning";
 import { getLifterHome } from "@/lib/home-data";
@@ -18,6 +17,7 @@ import {
   type Peak,
 } from "@/lib/peaks";
 import { BodyweightForm } from "./BodyweightForm";
+import { VideoMark } from "./VideoMark";
 import { MaxChart } from "./MaxChart";
 
 /** The peak to open on: the next one after the current week, else the latest. */
@@ -154,9 +154,9 @@ function AttemptsTable({ peak, base, coach }: { peak: Peak; base: string; coach:
   );
 }
 
-/** One attempt: kg (taken, or the plan in grey), backup choice, lights once judged. */
+/** One attempt: kg (taken, or the plan in grey), backup choice, made or missed once recorded. */
 function Cell({ attempt, href, coach }: { attempt: Attempt | null; href: string; coach: boolean }) {
-  const box = "flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl px-1 text-center";
+  const box = "relative flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl px-1 text-center";
   if (!attempt || attemptKg(attempt) === null) {
     if (coach) return <div className={`${box} border-line text-muted border border-dashed text-[15px]`}>–</div>;
     return (
@@ -171,11 +171,10 @@ function Cell({ attempt, href, coach }: { attempt: Attempt | null; href: string;
       <span className={`font-display text-[22px] leading-none font-bold ${taken ? "" : "text-muted"}`}>
         {taken ? kgText(attempt.kg!) : plannedText(attempt)}
       </span>
-      {attempt.lights ? (
-        <LightsDots lights={attempt.lights} size="sm" />
-      ) : (
-        !taken && <span className="text-muted text-[12px]">planned</span>
-      )}
+      {attempt.video && <VideoMark className="absolute top-1.5 right-1.5" />}
+      <span className={`text-[12px] ${attempt.made === true ? "text-chalk" : "text-muted"}`}>
+        {attempt.made === true ? "Made" : attempt.made === false ? "Missed" : taken ? "Taken" : "planned"}
+      </span>
     </>
   );
   if (coach) {

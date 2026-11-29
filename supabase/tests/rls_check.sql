@@ -267,15 +267,15 @@ do $$ begin
 end $$;
 
 do $$ begin
-  update public.peak_attempts set kg = 72.5, lights = '{true,true,false}' where planned_kg = 70;
+  update public.peak_attempts set kg = 72.5, made = true where planned_kg = 70;
   if (select squat_kg from public.peaks where name = 'Test peak') is distinct from 72.5 then
-    raise exception 'FAIL best squat did not follow the good lift';
+    raise exception 'FAIL best squat did not follow the made attempt';
   end if;
-  update public.peak_attempts set lights = '{false,false,true}' where planned_kg = 70;
-  if (select squat_kg from public.peaks where name = 'Test peak') is distinct from 72.5 then
-    raise exception 'FAIL a no-lift wiped the stored best';
+  update public.peak_attempts set made = false where planned_kg = 70;
+  if (select squat_kg from public.peaks where name = 'Test peak') is not null then
+    raise exception 'FAIL a missed attempt still counts as a best';
   end if;
-  raise notice 'PASS lifter records attempts; bests follow good lifts';
+  raise notice 'PASS lifter records attempts; bests come only from made attempts';
 end $$;
 
 reset role;
