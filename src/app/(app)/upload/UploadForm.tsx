@@ -63,6 +63,13 @@ function videoIdOf(slot: UploadSlot, upload: Upload | null) {
   return (upload?.stage !== "failed" ? upload?.videoId : null) ?? slot.video?.id ?? null;
 }
 
+/** "50 × 4 ×3 @ 8" from the boxes; null when weight and reps are both empty. */
+function typedLine(d: Draft, sets: number | null) {
+  if (!d.kg && !d.reps) return null;
+  const setsPart = sets && sets > 1 ? ` ×${sets}` : "";
+  return `${d.kg || "?"} × ${d.reps || "?"}${setsPart}${d.rpe ? ` @ ${d.rpe}` : ""}`;
+}
+
 /** First set without a video, starting from the requested one if given. */
 function initialPick(days: UploadDay[], set: number | null) {
   for (const [i, d] of days.entries()) {
@@ -123,7 +130,9 @@ export function UploadForm({ days, initialSet }: { days: UploadDay[]; initialSet
       setState(result);
       // The draft stays: once the page has the saved values it matches them and
       // stops counting as a change, without the inputs flicking back meanwhile.
-      if (result?.ok) router.refresh();
+      // The refresh is part of the same transition, so the button keeps its spinner
+      // until it can say "Sent to coach" itself.
+      if (result?.ok) startTransition(() => router.refresh());
     });
   };
 
@@ -169,6 +178,9 @@ export function UploadForm({ days, initialSet }: { days: UploadDay[]; initialSet
           <SetRow
             key={s.exerciseId}
             slot={s}
+            // Once filmed, the row shows what was lifted (the boxes below); the sheet's
+            // plan is under the weight box ("Sheet says 52.5").
+            line={(videoIdOf(s, uploadOf(s)) !== null && typedLine(valuesOf(s), s.sets)) || s.line}
             dirty={isDirty(s)}
             checked={s.exerciseId === setId}
             onPick={() => {
@@ -193,9 +205,10 @@ export function UploadForm({ days, initialSet }: { days: UploadDay[]; initialSet
 
       <div className="bg-iron border-line pb-safe fixed inset-x-0 bottom-0 z-30 border-t">
         <div className="mx-auto max-w-md px-5 py-4 lg:max-w-2xl">
-          {(state?.error || state?.ok) && (
-            <p role="status" className="text-chalk mb-3 text-center text-[15px]">
-              {state.error ?? state.ok}
+          {/* Only problems show here; success is the button's own label. */}
+          {state?.error && (
+            <p role="alert" className="text-chalk mb-3 text-center text-[15px]">
+              {state.error}
             </p>
           )}
           <Button
@@ -207,7 +220,7 @@ export function UploadForm({ days, initialSet }: { days: UploadDay[]; initialSet
           >
             {pending ? (sent ? "Saving…" : "Sending…") : label}
           </Button>
-          {hint && !state && <p className="text-muted mt-2 text-center text-[14px]">{hint}</p>}
+          {hint && !state?.error && <p className="text-muted mt-2 text-center text-[14px]">{hint}</p>}
         </div>
       </div>
     </div>
@@ -216,11 +229,13 @@ export function UploadForm({ days, initialSet }: { days: UploadDay[]; initialSet
 
 function SetRow({
   slot,
+  line,
   dirty,
   checked,
   onPick,
 }: {
   slot: UploadSlot;
+  line: string;
   dirty: boolean;
   checked: boolean;
   onPick: () => void;
@@ -251,8 +266,7 @@ function SetRow({
         <span className="block text-[17px]">{slot.label}</span>
         {note && <span className={`block text-[14px] ${dirty ? "text-soft" : "text-muted"}`}>{note}</span>}
       </span>
-      {/* Always the sheet's plan; what was lifted goes in the boxes below. */}
-      <span className="font-display text-[20px] font-bold whitespace-nowrap">{slot.line}</span>
+      <span className="font-display text-[20px] font-bold whitespace-nowrap">{line}</span>
     </label>
   );
 }
