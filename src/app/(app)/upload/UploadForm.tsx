@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { Button } from "@/components/Form";
 import {
+  exSlot,
   isActive,
   uploadStatus,
   useUpload,
@@ -100,10 +101,12 @@ export function UploadForm({ days, initialSet }: { days: UploadDay[]; initialSet
 
   const day = days[dayIndex];
   const slot = day?.slots.find((s) => s.exerciseId === setId) ?? null;
-  const uploadOf = (s: UploadSlot) => uploads.find((u) => u.exerciseId === s.exerciseId) ?? null;
-  const valuesOf = (s: UploadSlot) => drafts[s.exerciseId] ?? savedValues(s, uploadOf(s));
-  const isDirty = (s: UploadSlot) =>
-    !!drafts[s.exerciseId] && !same(drafts[s.exerciseId], savedValues(s, uploadOf(s)));
+  const uploadOf = (s: UploadSlot) => uploads.find((u) => u.slot === exSlot(s.exerciseId)) ?? null;
+  const valuesOf = (s: UploadSlot) => drafts[exSlot(s.exerciseId)] ?? savedValues(s, uploadOf(s));
+  const isDirty = (s: UploadSlot) => {
+    const d = drafts[exSlot(s.exerciseId)];
+    return !!d && !same(d, savedValues(s, uploadOf(s)));
+  };
 
   // The chosen set: can it be sent or saved yet?
   const upload = slot ? uploadOf(slot) : null;
@@ -197,7 +200,7 @@ export function UploadForm({ days, initialSet }: { days: UploadDay[]; initialSet
           slot={slot}
           values={valuesOf(slot)}
           onChange={(d) => {
-            setDraft(slot.exerciseId, d);
+            setDraft(exSlot(slot.exerciseId), d);
             setState(null);
           }}
         />
@@ -240,7 +243,7 @@ function SetRow({
   checked: boolean;
   onPick: () => void;
 }) {
-  const upload = useUpload(slot.exerciseId);
+  const upload = useUpload(exSlot(slot.exerciseId));
   const hasVideo = !!slot.video || (!!upload && upload.stage !== "failed");
   const note = isActive(upload)
     ? "Uploading"
@@ -274,7 +277,7 @@ function SetRow({
 /** The chosen set: its video (or upload progress), the actual numbers and the note. */
 function SlotPanel({ slot, values, onChange }: { slot: UploadSlot; values: Draft; onChange: (d: Draft) => void }) {
   const { start } = useUploads();
-  const upload = useUpload(slot.exerciseId);
+  const upload = useUpload(exSlot(slot.exerciseId));
   const fileInput = useRef<HTMLInputElement>(null);
   const [playing, setPlaying] = useState(false);
 
@@ -297,7 +300,7 @@ function SlotPanel({ slot, values, onChange }: { slot: UploadSlot; values: Draft
         tabIndex={-1}
         onChange={(e) => {
           const file = e.target.files?.[0];
-          if (file) start(file, slot.exerciseId, slot.label);
+          if (file) start(file, exSlot(slot.exerciseId), slot.label);
           e.target.value = "";
         }}
       />

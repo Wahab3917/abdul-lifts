@@ -1,6 +1,10 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes } from "react";
+import { PasswordInput } from "./PasswordInput";
 
 type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string };
+
+const inputClass =
+  "bg-surface border-line text-chalk placeholder:text-soft focus:border-muted block h-[52px] w-full rounded-xl border px-4 text-[17px] outline-none";
 
 /** Label above a full-width input. */
 export function Field({ label, id, className = "", ...input }: FieldProps) {
@@ -10,11 +14,12 @@ export function Field({ label, id, className = "", ...input }: FieldProps) {
       <label htmlFor={inputId} className="text-muted block text-[15px]">
         {label}
       </label>
-      <input
-        id={inputId}
-        className="bg-surface border-line text-chalk placeholder:text-soft focus:border-muted mt-2 block h-[52px] w-full rounded-xl border px-4 text-[17px] outline-none"
-        {...input}
-      />
+      {input.type === "password" ? (
+        // Password fields get an eye button to show what's typed.
+        <PasswordInput id={inputId} className={inputClass} {...input} />
+      ) : (
+        <input id={inputId} className={`${inputClass} mt-2`} {...input} />
+      )}
     </div>
   );
 }

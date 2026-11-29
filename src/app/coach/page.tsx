@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { AccountLinks } from "@/components/AccountLinks";
 import { LightsDots } from "@/components/LightsDots";
 import { PageContainer } from "@/components/PageContainer";
 import { VideoThumb } from "@/components/VideoThumb";
@@ -17,7 +16,7 @@ export default async function CoachQueuePage() {
   const n = toReview.length;
 
   return (
-    <PageContainer className="lg:pt-10">
+    <PageContainer>
       <p className="text-muted mt-6 text-[17px]">Abdul{weekLabel ? `, ${weekLabel}` : ""}</p>
       <h1 className="font-display text-[56px] leading-[0.95] font-extrabold uppercase">
         {n === 0 ? "All reviewed" : `${n} to review`}
@@ -78,10 +77,6 @@ export default async function CoachQueuePage() {
         </section>
       )}
 
-      <p className="text-muted mt-8 text-[15px]">Videos play in the browser and don’t save to your phone.</p>
-      <div className="border-line mt-8 border-t pt-6">
-        <AccountLinks />
-      </div>
     </PageContainer>
   );
 }

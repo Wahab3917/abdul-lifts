@@ -20,7 +20,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const supabase = await createClient();
   const { data: video } = await supabase
     .from("videos")
-    .select("id, exercise_id, r2_key")
+    .select("id, exercise_id, peak_attempt_id, r2_key")
     .eq("id", id)
     .maybeSingle();
   if (!video) return NextResponse.json({ error: "Upload not found." }, { status: 404 });
@@ -38,6 +38,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     })
     .eq("id", id);
   if (error) return NextResponse.json({ error: "Couldn't save the upload. Try again." }, { status: 500 });
+
+  // A meet attempt: this becomes the attempt's video, and older ones for it go.
+  if (video.peak_attempt_id !== null) {
+    await supabase.from("peak_attempts").update({ video_id: id }).eq("id", video.peak_attempt_id);
+    const { data: others } = await supabase
+      .from("videos")
+      .select("id")
+      .eq("peak_attempt_id", video.peak_attempt_id)
+      .neq("id", id);
+    await deleteVideos((others ?? []).map((o) => o.id));
+  }
 
   // Replace: everything else filed under this set goes, including failed uploads.
   if (video.exercise_id !== null) {

@@ -74,3 +74,13 @@ export async function saveReview(videoId: string, input: ReviewInput): Promise<R
   revalidatePath("/", "layout");
   return { ok: true };
 }
+
+/** Removes the coach's own review of a set; it goes back into the queue. */
+export async function deleteReview(videoId: string): Promise<ReviewResult> {
+  const coach = await requireCoach();
+  const supabase = await createClient();
+  const { error } = await supabase.from("reviews").delete().eq("video_id", videoId).eq("coach_id", coach.id);
+  if (error) return { ok: false, error: "Couldn't delete the review. Try again." };
+  revalidatePath("/", "layout");
+  return { ok: true };
+}

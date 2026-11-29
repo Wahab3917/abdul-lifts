@@ -48,6 +48,16 @@ from (values
 ) as v (id, k, sent, up)
 join public.exercises e on e.day_id = (select id from test_day) and e.name = 'Squat' and e.role = 'top';
 
+-- A meet with one planned attempt and an unsent attempt video.
+insert into public.blocks (kind, number, name, sort_order) values ('peak', 99, 'Test peak', 99998);
+insert into public.peaks (block_id, name)
+select id, 'Test peak' from public.blocks where kind = 'peak' and number = 99;
+insert into public.peak_attempts (peak_id, lift, attempt, planned_kg)
+select id, 'squat', 1, 70 from public.peaks where name = 'Test peak';
+insert into public.videos (id, peak_attempt_id, r2_key, uploaded_at)
+select '00000000-0000-0000-0000-0000000000f4', a.id, 'attempt.mp4', now()
+from public.peak_attempts a join public.peaks p on p.id = a.peak_id where p.name = 'Test peak';
+
 -- Anonymous -----------------------------------------------------------------
 set local role anon;
 
@@ -177,6 +187,21 @@ do $$ begin
 exception when insufficient_privilege then raise notice 'PASS coach cannot change role';
 end $$;
 
+do $$
+declare n int;
+begin
+  if (select count(*) from public.peak_attempts a join public.peaks p on p.id = a.peak_id where p.name = 'Test peak') <> 1 then
+    raise exception 'FAIL coach cannot read attempts';
+  end if;
+  update public.peak_attempts set kg = 1 where planned_kg = 70;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL coach changed an attempt'; end if;
+  if exists (select 1 from public.videos where id = '00000000-0000-0000-0000-0000000000f4') then
+    raise exception 'FAIL coach sees an unsent attempt video';
+  end if;
+  raise notice 'PASS coach reads attempts, cannot change them or see unsent attempt videos';
+end $$;
+
 reset role;
 
 -- Signed in, no role ----------------------------------------------------------
@@ -239,6 +264,18 @@ do $$ begin
     raise exception 'FAIL lifter could not mark reviews seen';
   end if;
   raise notice 'PASS lifter marks reviews seen';
+end $$;
+
+do $$ begin
+  update public.peak_attempts set kg = 72.5, lights = '{true,true,false}' where planned_kg = 70;
+  if (select squat_kg from public.peaks where name = 'Test peak') is distinct from 72.5 then
+    raise exception 'FAIL best squat did not follow the good lift';
+  end if;
+  update public.peak_attempts set lights = '{false,false,true}' where planned_kg = 70;
+  if (select squat_kg from public.peaks where name = 'Test peak') is distinct from 72.5 then
+    raise exception 'FAIL a no-lift wiped the stored best';
+  end if;
+  raise notice 'PASS lifter records attempts; bests follow good lifts';
 end $$;
 
 reset role;

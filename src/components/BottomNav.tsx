@@ -132,5 +132,7 @@ const NO_NAV = ["/upload", "/videos/"];
 export function BottomNav() {
   const pathname = usePathname();
   if (NO_NAV.some((p) => pathname === p || pathname.startsWith(p.endsWith("/") ? p : `${p}/`))) return null;
+  // A meet attempt (/peaks/1/squat/3) has its own Save bar.
+  if (/^\/peaks\/\d+\/[a-z]+\/\d+/.test(pathname)) return null;
   return <BottomNavView activeHref={pathname} />;
 }

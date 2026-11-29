@@ -5,7 +5,18 @@ import { dayStatus, upcomingLabel, type CurrentWeek } from "@/lib/home-data";
  * "Week 2 of 6" with the progress bar, then this week's days. With `sheet` (signed-in
  * lifter only) each day opens its Day screen; the public home shows them as plain rows.
  */
-export function WeekSection({ week, title, sheet }: { week: CurrentWeek; title: string; sheet?: string }) {
+export function WeekSection({
+  week,
+  title,
+  sheet,
+  base = "/training",
+}: {
+  week: CurrentWeek;
+  title: string;
+  sheet?: string;
+  /** "/training" for Abdul, "/coach/program" for the coach. */
+  base?: string;
+}) {
   const label = upcomingLabel(week);
   const deloadNext = week.upcoming[0]?.kind === "deload";
   const segments = week.weeks_in_block + (deloadNext ? 1 : 0);
@@ -76,7 +87,7 @@ export function WeekSection({ week, title, sheet }: { week: CurrentWeek; title: 
                 <li key={day.number} className={line}>
                   {sheet ? (
                     <Link
-                      href={`/training/${encodeURIComponent(sheet)}/day/${day.number}`}
+                      href={`${base}/${encodeURIComponent(sheet)}/day/${day.number}`}
                       className="hover:bg-surface -mx-3 flex min-h-14 items-center gap-5 rounded-xl px-3 py-3 transition-colors active:scale-[0.99]"
                     >
                       {row}

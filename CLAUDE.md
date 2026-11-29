@@ -35,6 +35,7 @@ Package manager is pnpm (npm isn't installed on this machine). Next.js 16 with `
 
 - Lives in Wasiq's Dropbox. Abdul has a view-only shared link. Download it server-side by changing the link to `dl=1`. Store the link in `DROPBOX_SHEET_URL`.
 - Sheet (tab) names: `W1`–`W6` (cycle 1), `C2W1`–`C2W6`, `C3W1`–`C3W6`, `Deload 1`–`Deload 3`, and `Notes ` (trailing space). `W4 (2)` is an old tab: skip it. The plan keeps changing, so derive blocks from tab names (`W<n>`, `C<c>W<n>`, `Deload <n>`) and skip anything else.
+- Peak tabs `P<n>` (or `Peak <n>`) hold Wasiq's planned meet attempts: header `Exercise | Weight | RPE`, rows Squat / Bench / Deadlift with Weight as text like `70/77.5/85` (numbers after the third are backup choices for the 3rd, e.g. `85/95/105/115`), and notes rows below. Sync writes only the plan (`planned_kg`, `planned_alt_kg`, `peaks.notes`); Abdul records what happened (kg, lights, red reasons, video) in the app. A peak whose tab disappears is left as it is. The heaviest good lift (2+ white) becomes `peaks.<lift>_kg` via the `peak_bests` trigger.
 - Maxes are per tab (deloads already use the next cycle's maxes). Cycle 1 has none, so show its percentages instead of weights.
 - Each week tab has blocks starting with a row whose column A is `Day 1`, `Day 2` or `Day 3`, followed by a header row: `Exercise | Weight | RPE | Set | Rep | Notes | Tonneage`. Day 3 in some tabs has a shorter header row; don't rely on it.
 - Training maxes are in columns I–J ("Data entry"): `Squat max`, `Bench max`, `Deadlift max`.
@@ -96,7 +97,7 @@ Rules:
 
 Lifter: Home (lifter), Home (public), Log in, Training week, Day, Lift (with the Day sheet panel that slides up over the lower half while the video keeps playing), Upload, Peaks, Peak attempt.
 Coach: Review queue, Review a lift (three lights, technique 1–10, tags, remark, markers, idea for next session), Desktop three-column review view.
-- Coach routes live under `/coach` (`src/app/coach`, guarded by `requireCoach()` in its layout): `/coach` queue, `/coach/review/[id]`, `/coach/program/...` (read-only, same `WeekView`/`DayView` as Abdul's Training with `coach`), `/coach/peaks`. `/queue` redirects to `/coach`.
+- Coach lands on `/coach/home` (Abdul's Home, read-only, with "N to review"). Other coach routes live under `/coach` (`src/app/coach`, guarded by `requireCoach()` in its layout): `/coach` queue, `/coach/review/[id]`, `/coach/program/...` (read-only, same `WeekView`/`DayView` as Abdul's Training with `coach`), `/coach/peaks`. `/queue` redirects to `/coach`.
 - Reviews: one per coach and video, saved with `saveReview` (upsert). Editing a review clears `seen_at` so it shows as new again; Abdul marks reviews seen through `mark_reviews_seen()` (he can't edit reviews). The player is shared (`src/components/player/Player.tsx`); `seekPlayer(t)` jumps it from review markers.
 
 ## Working style

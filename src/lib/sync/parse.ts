@@ -41,7 +41,27 @@ export type ParsedWeek = {
   days: ParsedDay[];
 };
 
-export type ParseResult = { weeks: ParsedWeek[]; skipped: string[] };
+export type ParsedAttempt = {
+  lift: Lift;
+  attempt: 1 | 2 | 3;
+  /** Planned kg, rounded to 1 decimal (already divided by 10 when flagged). */
+  planned_kg: number | null;
+  /** 3rd attempt only: backup choices, e.g. 115 in "85/95/105/115". */
+  planned_alt_kg: number[];
+  /** The cell as written, e.g. "85/95/105/115". */
+  planned_raw: string;
+  flagged: boolean;
+};
+
+export type ParsedPeak = { sheet_name: string; peak_number: number; attempts: ParsedAttempt[]; notes: string[] };
+
+export type ParseResult = { weeks: ParsedWeek[]; peaks: ParsedPeak[]; skipped: string[] };
+
+/** "P1", "Peak 2" -> the peak's number; anything else -> null. */
+export function classifyPeakTab(name: string): number | null {
+  const m = /^(?:P|Peak\s*)(\d+)$/i.exec(name.trim());
+  return m ? Number(m[1]) : null;
+}
 
 /** Which block and week a tab belongs to, or null to skip it. */
 export function classifyTab(
@@ -210,19 +230,98 @@ function classifyRows(rows: Row[], maxes: Maxes): ParsedExercise[] {
   });
 }
 
+/**
+ * A peak tab (Wasiq's plan for a meet), laid out as:
+ *   Exercise | Weight      | RPE
+ *   Squat    | 70/77.5/85  |
+ *   Deadlift | 85/95/105/115   <- 4th number: backup choice for the 3rd
+ *   (notes rows below, e.g. "Carb load on wednesday")
+ */
+export function parsePeakTab(ws: XLSX.WorkSheet, sheetName: string, peakNumber: number, maxes: Maxes): ParsedPeak {
+  const range = XLSX.utils.decode_range(ws["!ref"] ?? "A1:A1");
+  const at = (r: number, c: number) => ws[XLSX.utils.encode_cell({ r, c })] as XLSX.CellObject | undefined;
+  const attempts: ParsedAttempt[] = [];
+  const notes: string[] = [];
+  let header = -1;
+  let weightCol = 1;
+
+  for (let r = range.s.r; r <= range.e.r; r++) {
+    const cells: string[] = [];
+    for (let c = range.s.c; c <= range.e.c; c++) {
+      const t = text(at(r, c));
+      if (t) cells.push(t);
+    }
+    if (cells.length === 0) continue;
+
+    if (header < 0) {
+      // Header row: "Exercise | Weight | RPE".
+      for (let c = range.s.c; c <= range.e.c; c++) {
+        if (text(at(r, c))?.toLowerCase() === "weight") weightCol = c;
+      }
+      if (cells.some((t) => t.toLowerCase() === "exercise") && cells.some((t) => t.toLowerCase() === "weight")) header = r;
+      continue;
+    }
+
+    const name = text(at(r, 0));
+    const lift = name ? (["squat", "bench", "deadlift"] as const).find((l) => name.toLowerCase() === l) : undefined;
+    if (lift) {
+      const cell = at(r, weightCol);
+      const raw = cell === undefined ? "" : String(cell.w ?? cell.v ?? "").trim();
+      const values = raw
+        .split(/[/,]/)
+        .map((x) => Number(x.trim()))
+        .filter((x) => Number.isFinite(x) && x > 0);
+      const max = maxes[lift];
+      const fix = (x: number) => {
+        const flagged = Boolean(max && x > 1.5 * max);
+        return { kg: round1(flagged ? x / 10 : x), flagged };
+      };
+      for (let i = 0; i < 3; i++) {
+        if (values[i] === undefined) continue;
+        const main = fix(values[i]);
+        const alts = i === 2 ? values.slice(3).map((x) => fix(x)) : [];
+        attempts.push({
+          lift,
+          attempt: (i + 1) as 1 | 2 | 3,
+          planned_kg: main.kg,
+          planned_alt_kg: alts.map((a) => a.kg),
+          planned_raw: raw,
+          flagged: main.flagged || alts.some((a) => a.flagged),
+        });
+      }
+      continue;
+    }
+
+    // Anything else under the table is a note from the coach.
+    notes.push(cells.join(" "));
+  }
+
+  return { sheet_name: sheetName, peak_number: peakNumber, attempts, notes };
+}
+
 /** Parse the whole workbook. */
 export function parseWorkbook(data: ArrayBuffer | Uint8Array): ParseResult {
   const wb = XLSX.read(data, { type: "array", cellFormula: true });
   const weeks: ParsedWeek[] = [];
+  const peakTabs: { name: string; number: number }[] = [];
   const skipped: string[] = [];
 
   for (const name of wb.SheetNames) {
     const tab = classifyTab(name);
-    if (!tab) {
-      skipped.push(name);
-      continue;
-    }
-    weeks.push(parseWeek(wb.Sheets[name], name, tab));
+    const peak = tab ? null : classifyPeakTab(name);
+    if (tab) weeks.push(parseWeek(wb.Sheets[name], name, tab));
+    else if (peak !== null) peakTabs.push({ name, number: peak });
+    else skipped.push(name);
   }
-  return { weeks, skipped };
+
+  // Sanity check for attempt weights: the highest training max seen for each lift.
+  const maxes: Maxes = { squat: null, bench: null, deadlift: null };
+  for (const w of weeks) {
+    for (const l of ["squat", "bench", "deadlift"] as const) {
+      const m = w.maxes[l];
+      if (m !== null && (maxes[l] === null || m > maxes[l]!)) maxes[l] = m;
+    }
+  }
+  const peaks = peakTabs.map((t) => parsePeakTab(wb.Sheets[t.name], t.name, t.number, maxes));
+  return { weeks, peaks, skipped };
 }

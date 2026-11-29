@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { isActive, uploadStatus, useUpload } from "@/components/uploads/UploadProvider";
+import { exSlot, isActive, uploadStatus, useUpload } from "@/components/uploads/UploadProvider";
 import { ReviewBadge } from "@/components/LightsDots";
 import { VideoThumb } from "@/components/VideoThumb";
 import { usePosterRepair } from "@/components/uploads/usePosterRepair";
@@ -30,7 +30,7 @@ type Props = {
  * label and the weight line. The whole thing is one tap target.
  */
 export function VideoSlot({ exerciseId, label, line, video, unfinishedUpload }: Props) {
-  const upload = useUpload(exerciseId);
+  const upload = useUpload(exSlot(exerciseId));
   const uploading = isActive(upload);
   usePosterRepair(video?.id ?? null, video?.posterUrl ?? null, video?.videoUrl ?? null);
   const tile = "bg-surface relative flex aspect-[9/8] items-center justify-center overflow-hidden rounded-2xl";

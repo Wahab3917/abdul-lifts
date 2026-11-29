@@ -10,8 +10,13 @@ import { prepareVideo } from "@/lib/compress";
 
 export type UploadStage = "starting" | "waiting" | "compressing" | "uploading" | "finishing" | "done" | "failed";
 
+/** What a video is for: a set ("ex:12") or a meet attempt ("at:5"). */
+export type SlotKey = `ex:${number}` | `at:${number}`;
+export const exSlot = (exerciseId: number): SlotKey => `ex:${exerciseId}`;
+export const atSlot = (attemptId: number): SlotKey => `at:${attemptId}`;
+
 export type Upload = {
-  exerciseId: number;
+  slot: SlotKey;
   /** "Deficit deadlift, top set" */
   label: string;
   videoId: string | null;
@@ -30,13 +35,13 @@ export type Draft = { kg: string; reps: string; rpe: string; note: string };
 
 type Ctx = {
   uploads: Upload[];
-  start: (file: File, exerciseId: number, label: string) => void;
-  dismiss: (exerciseId: number) => void;
+  start: (file: File, slot: SlotKey, label: string) => void;
+  dismiss: (slot: SlotKey) => void;
   /** Unsaved edits per set. They live here, above the screens, so switching sets,
    *  days or screens never throws them away. */
-  drafts: Record<number, Draft>;
-  setDraft: (exerciseId: number, draft: Draft) => void;
-  clearDrafts: (exerciseIds: number[]) => void;
+  drafts: Partial<Record<SlotKey, Draft>>;
+  setDraft: (slot: SlotKey, draft: Draft) => void;
+  clearDrafts: (slots: SlotKey[]) => void;
 };
 
 const UploadContext = createContext<Ctx | null>(null);
@@ -48,9 +53,9 @@ export function useUploads() {
 }
 
 /** The upload for a set, if one is running or just finished. */
-export function useUpload(exerciseId: number | null) {
+export function useUpload(slot: SlotKey | null) {
   const { uploads } = useUploads();
-  return exerciseId === null ? null : (uploads.find((u) => u.exerciseId === exerciseId) ?? null);
+  return slot === null ? null : (uploads.find((u) => u.slot === slot) ?? null);
 }
 
 export const isActive = (u: Upload | null) =>
@@ -103,12 +108,12 @@ function putWithProgress(url: string, blob: Blob, contentType: string, onProgres
 export function UploadProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [uploads, setUploads] = useState<Upload[]>([]);
-  const [drafts, setDrafts] = useState<Record<number, Draft>>({});
-  const setDraft = useCallback((exerciseId: number, draft: Draft) => {
-    setDrafts((d) => ({ ...d, [exerciseId]: draft }));
+  const [drafts, setDrafts] = useState<Partial<Record<SlotKey, Draft>>>({});
+  const setDraft = useCallback((slot: SlotKey, draft: Draft) => {
+    setDrafts((d) => ({ ...d, [slot]: draft }));
   }, []);
-  const clearDrafts = useCallback((ids: number[]) => {
-    setDrafts((d) => Object.fromEntries(Object.entries(d).filter(([k]) => !ids.includes(Number(k)))));
+  const clearDrafts = useCallback((slots: SlotKey[]) => {
+    setDrafts((d) => Object.fromEntries(Object.entries(d).filter(([k]) => !slots.includes(k as SlotKey))));
   }, []);
   // Object URLs (posters, local copies) to free when the app closes.
   const posters = useRef<string[]>([]);
@@ -116,18 +121,18 @@ export function UploadProvider({ children }: { children: React.ReactNode }) {
   // posters and failed conversions. They shrink one at a time; uploads still overlap.
   const compressQueue = useRef<Promise<unknown>>(Promise.resolve());
 
-  const update = useCallback((exerciseId: number, patch: Partial<Upload>) => {
-    setUploads((list) => list.map((u) => (u.exerciseId === exerciseId ? { ...u, ...patch } : u)));
+  const update = useCallback((slot: SlotKey, patch: Partial<Upload>) => {
+    setUploads((list) => list.map((u) => (u.slot === slot ? { ...u, ...patch } : u)));
   }, []);
 
   const start = useCallback(
-    (file: File, exerciseId: number, label: string) => {
+    (file: File, slot: SlotKey, label: string) => {
       const localUrl = URL.createObjectURL(file);
       posters.current.push(localUrl);
       setUploads((list) => [
-        ...list.filter((u) => u.exerciseId !== exerciseId),
+        ...list.filter((u) => u.slot !== slot),
         {
-          exerciseId,
+          slot,
           label,
           videoId: null,
           stage: "starting",
@@ -141,18 +146,21 @@ export function UploadProvider({ children }: { children: React.ReactNode }) {
 
       void (async () => {
         try {
-          const { id } = await postJson<{ id: string }>("/api/uploads", { exerciseId });
-          update(exerciseId, { videoId: id, stage: "waiting" });
+          const target = slot.startsWith("at:")
+            ? { attemptId: Number(slot.slice(3)) }
+            : { exerciseId: Number(slot.slice(3)) };
+          const { id } = await postJson<{ id: string }>("/api/uploads", target);
+          update(slot, { videoId: id, stage: "waiting" });
 
           const turn = compressQueue.current.then(() => {
-            update(exerciseId, { stage: "compressing", progress: 0 });
-            return prepareVideo(file, (p) => update(exerciseId, { progress: p }));
+            update(slot, { stage: "compressing", progress: 0 });
+            return prepareVideo(file, (p) => update(slot, { progress: p }));
           });
           compressQueue.current = turn.catch(() => undefined);
           const prepared = await turn;
           const posterUrl = prepared.poster ? URL.createObjectURL(prepared.poster) : null;
           if (posterUrl) posters.current.push(posterUrl);
-          update(exerciseId, { stage: "uploading", progress: 0, posterUrl, durationS: prepared.durationS });
+          update(slot, { stage: "uploading", progress: 0, posterUrl, durationS: prepared.durationS });
 
           const urls = await postJson<{ videoUrl: string; posterUrl: string }>(`/api/uploads/${id}/urls`, {
             contentType: prepared.contentType,
@@ -167,15 +175,15 @@ export function UploadProvider({ children }: { children: React.ReactNode }) {
             }).then((r) => r.ok, () => false);
           }
           await putWithProgress(urls.videoUrl, prepared.blob, prepared.contentType, (p) =>
-            update(exerciseId, { progress: p }),
+            update(slot, { progress: p }),
           );
 
-          update(exerciseId, { stage: "finishing", progress: 1 });
+          update(slot, { stage: "finishing", progress: 1 });
           await postJson(`/api/uploads/${id}/complete`, { durationS: prepared.durationS, hasPoster });
-          update(exerciseId, { stage: "done" });
+          update(slot, { stage: "done" });
           router.refresh();
         } catch (err) {
-          update(exerciseId, {
+          update(slot, {
             stage: "failed",
             error: err instanceof Error ? err.message : "Upload didn't finish. Try again.",
           });
@@ -186,8 +194,8 @@ export function UploadProvider({ children }: { children: React.ReactNode }) {
     [router, update],
   );
 
-  const dismiss = useCallback((exerciseId: number) => {
-    setUploads((list) => list.filter((u) => u.exerciseId !== exerciseId));
+  const dismiss = useCallback((slot: SlotKey) => {
+    setUploads((list) => list.filter((u) => u.slot !== slot));
   }, []);
 
   // Ask before closing the tab mid-upload.

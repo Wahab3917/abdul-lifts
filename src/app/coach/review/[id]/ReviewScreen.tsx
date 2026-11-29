@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Spinner } from "@/components/Form";
 import { Player, type PlayerApi } from "@/components/player/Player";
 import { clock } from "@/lib/time";
-import { saveReview, type ReviewInput } from "./actions";
+import { deleteReview, saveReview, type ReviewInput } from "./actions";
 
 type Light = boolean | null;
 type Draft = {
@@ -84,6 +84,28 @@ export function ReviewScreen(props: Props) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [tagInput, setTagInput] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, startDelete] = useTransition();
+
+  const removeReview = () =>
+    startDelete(async () => {
+      const result = await deleteReview(videoId);
+      if (!result.ok) {
+        setError(result.error);
+        setConfirmDelete(false);
+        return;
+      }
+      try {
+        sessionStorage.removeItem(draftKey(videoId));
+      } catch {
+        // fine
+      }
+      startDelete(() => {
+        setDraftState(fromInput(null));
+        setConfirmDelete(false);
+        router.refresh();
+      });
+    });
 
   // Pick up an unsent draft for this video (after the first render, so the server and
   // browser render the same thing).
@@ -382,6 +404,41 @@ export function ReviewScreen(props: Props) {
     </div>
   );
 
+  // Delete only applies to a sent review; a draft is simply not sent.
+  const deleteRow = editing && (
+    <div className="mt-10 flex flex-wrap items-center gap-x-6 border-line border-t pt-4">
+      {confirmDelete ? (
+        <>
+          <p className="text-[15px]">Delete this review? Abdul won’t see it any more.</p>
+          <button
+            type="button"
+            onClick={removeReview}
+            disabled={deleting}
+            className="text-soft hover:text-chalk flex min-h-11 items-center gap-2 text-[17px] underline underline-offset-4"
+          >
+            {deleting && <Spinner />}
+            {deleting ? "Deleting…" : "Delete"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setConfirmDelete(false)}
+            className="text-soft hover:text-chalk min-h-11 text-[17px] underline underline-offset-4"
+          >
+            Keep it
+          </button>
+        </>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setConfirmDelete(true)}
+          className="text-soft hover:text-chalk min-h-11 text-[17px] underline underline-offset-4"
+        >
+          Delete review
+        </button>
+      )}
+    </div>
+  );
+
   const playerEl = (
     <Player
       videoId={videoId}
@@ -406,13 +463,25 @@ export function ReviewScreen(props: Props) {
 
   return (
     <div className="lg:mx-auto lg:grid lg:max-w-[1440px] lg:grid-cols-[300px_minmax(0,1fr)_380px]">
-      <aside className="border-line hidden border-r px-8 py-8 lg:block">{props.weekColumn}</aside>
+      <aside className="border-line hidden border-r px-8 py-6 lg:block">
+        <Link
+          href="/coach"
+          className="text-soft hover:text-chalk -ml-1 mb-4 flex min-h-11 w-fit items-center gap-2 text-[17px] active:opacity-70"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path d="m15 5-7 7 7 7" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          Reviews
+        </Link>
+        {props.weekColumn}
+      </aside>
       <div className="lg:px-10 lg:py-8">
         {playerEl}
         <div className="px-safe mx-auto max-w-md lg:max-w-none lg:px-0">{props.header}</div>
       </div>
       <div className="px-safe mx-auto max-w-md pt-8 pb-36 lg:border-line lg:max-w-none lg:border-l lg:px-8 lg:pb-12">
         {form}
+        {deleteRow}
         {actions}
       </div>
     </div>

@@ -13,6 +13,8 @@ export type SyncSummary = {
   new_blocks: number;
   deleted: number;
   kept_but_removed: number;
+  peaks?: number;
+  attempts?: number;
   skipped: string[];
 };
 
@@ -44,7 +46,7 @@ export async function runSync(trigger: "manual" | "cron"): Promise<SyncResult> {
       throw new Error("No training tabs found in the spreadsheet. Nothing was changed.");
     }
 
-    const { data, error } = await admin.rpc("sync_apply", { payload: { weeks: parsed.weeks } });
+    const { data, error } = await admin.rpc("sync_apply", { payload: { weeks: parsed.weeks, peaks: parsed.peaks } });
     if (error) throw new Error(error.message);
 
     const summary = { ...(data as Omit<SyncSummary, "skipped">), skipped: parsed.skipped };

@@ -121,6 +121,59 @@ export async function getQueue(coachId: string) {
     };
   });
 
+  // Meet attempts sent for review, after the training sets.
+  const { data: attemptVideos } = await supabase
+    .from("videos")
+    .select(
+      `id, poster_key, r2_key, duration_s, lifter_note,
+       peak_attempts!videos_peak_attempt_id_fkey!inner(lift, attempt, kg, planned_kg, peaks!inner(name, blocks!inner(sort_order))),
+       reviews(coach_id, lights, technique)`,
+    )
+    .not("sent_at", "is", null)
+    .not("uploaded_at", "is", null);
+  type RawAttemptVideo = {
+    id: string;
+    poster_key: string | null;
+    r2_key: string;
+    duration_s: number | null;
+    lifter_note: string | null;
+    peak_attempts: {
+      lift: "squat" | "bench" | "deadlift";
+      attempt: number;
+      kg: number | null;
+      planned_kg: number | null;
+      peaks: { name: string; blocks: { sort_order: number } };
+    };
+    reviews: RawVideo["reviews"];
+  };
+  const ord = ["1st", "2nd", "3rd"];
+  const attemptItems = ((attemptVideos ?? []) as unknown as RawAttemptVideo[])
+    .sort(
+      (a, b) =>
+        a.peak_attempts.peaks.blocks.sort_order - b.peak_attempts.peaks.blocks.sort_order ||
+        a.peak_attempts.lift.localeCompare(b.peak_attempts.lift) ||
+        a.peak_attempts.attempt - b.peak_attempts.attempt,
+    )
+    .map((v): QueueItem => {
+      const pa = v.peak_attempts;
+      const kg = pa.kg ?? pa.planned_kg;
+      const name = pa.lift.charAt(0).toUpperCase() + pa.lift.slice(1);
+      const mine = (v.reviews ?? []).find((r) => r.coach_id === coachId) ?? null;
+      return {
+        videoId: v.id,
+        posterUrl: v.poster_key ? signedVideoUrl(v.poster_key) : null,
+        videoUrl: v.poster_key ? null : signedVideoUrl(v.r2_key),
+        durationS: v.duration_s === null ? null : Number(v.duration_s),
+        where: `${pa.peaks.name}, ${ord[pa.attempt - 1]} attempt`,
+        title: `${name}${kg === null ? "" : ` ${Number(kg)}`}`,
+        note: v.lifter_note,
+        review: mine ? { lights: mine.lights, technique: mine.technique } : null,
+        // Attempts show under Reviewed alongside this week's sets.
+        current: true,
+      };
+    });
+  items.push(...attemptItems);
+
   const { data: currentWeek } = await supabase
     .from("weeks")
     .select("number, blocks(kind, number, name)")

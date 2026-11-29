@@ -1,5 +1,10 @@
+import { redirect } from "next/navigation";
 import { Placeholder } from "@/components/Placeholder";
+import { defaultPeakNumber } from "@/components/peaks/PeakView";
 
-export default function PeaksPage() {
-  return <Placeholder title="Peaks" note="Coming in a later phase." />;
+/** Opens the next peak (or the latest one). */
+export default async function PeaksPage() {
+  const n = await defaultPeakNumber();
+  if (n !== null) redirect(`/peaks/${n}`);
+  return <Placeholder title="Peaks" note="No peaks in the plan yet." />;
 }

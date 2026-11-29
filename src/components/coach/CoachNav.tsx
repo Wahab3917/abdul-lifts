@@ -2,7 +2,6 @@
 
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
-import { Wordmark } from "@/components/Wordmark";
 
 const iconProps = {
   width: 28,
@@ -17,6 +16,16 @@ const iconProps = {
 };
 
 const TABS = [
+  {
+    href: "/coach/home",
+    label: "Home",
+    match: (p: string) => p.startsWith("/coach/home") || p.startsWith("/coach/settings"),
+    icon: (
+      <svg {...iconProps}>
+        <path d="M4 10.5 12 4l8 6.5V20h-5v-5.5H9V20H4z" />
+      </svg>
+    ),
+  },
   {
     href: "/coach",
     label: "Review",
@@ -58,71 +67,36 @@ function Pending({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * Coach navigation: a bottom bar on phones (hidden on the review screen, which has its
- * own Skip / Send bar) and a top bar on desktop with the training maxes on the right.
+ * Coach navigation: one bottom bar on every screen size, like Abdul's. Hidden on the
+ * review screen, which has its own Skip / Send bar. The top loading bar (NavProgress)
+ * and the tapped tab lighting up show that a screen is on its way.
  */
-export function CoachNav({ maxes }: { maxes: string | null }) {
+export function CoachNav() {
   const path = usePathname();
-  const reviewing = path.startsWith("/coach/review/");
+  if (path.startsWith("/coach/review/")) return null;
 
   return (
-    <>
-      <header className="border-line bg-iron sticky top-0 z-40 hidden border-b lg:block">
-        <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-10 px-10">
-          <Link href="/coach" aria-label="Abdul Lifts, review queue">
-            <Wordmark />
-          </Link>
-          <nav aria-label="Main" className="flex h-full gap-8">
-            {TABS.map((t) => {
-              const active = t.match(path);
-              return (
-                <Link
-                  key={t.href}
-                  href={t.href}
-                  aria-current={active ? "page" : undefined}
-                  className={`flex h-full items-center border-b-2 text-[17px] font-semibold ${
-                    active ? "border-chalk text-chalk" : "text-muted hover:text-soft border-transparent"
-                  }`}
-                >
-                  <Pending>
-                    <span>{t.label}</span>
-                  </Pending>
-                </Link>
-              );
-            })}
-          </nav>
-          {maxes && (
-            <p className="text-muted ml-auto text-[15px]">
-              Training maxes <span className="text-chalk">{maxes}</span>
-            </p>
-          )}
-        </div>
-      </header>
-
-      {!reviewing && (
-        <nav aria-label="Main" className="bg-iron border-line pb-safe fixed inset-x-0 bottom-0 z-40 border-t lg:hidden">
-          <div className="mx-auto flex max-w-md items-center px-2 py-2">
-            {TABS.map((t) => {
-              const active = t.match(path);
-              return (
-                <Link
-                  key={t.href}
-                  href={t.href}
-                  aria-current={active ? "page" : undefined}
-                  className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-[15px] active:opacity-70 ${
-                    active ? "text-chalk font-medium" : "text-muted hover:text-soft"
-                  }`}
-                >
-                  <Pending>
-                    {t.icon}
-                    <span>{t.label}</span>
-                  </Pending>
-                </Link>
-              );
-            })}
-          </div>
-        </nav>
-      )}
-    </>
+    <nav aria-label="Main" className="bg-iron border-line pb-safe fixed inset-x-0 bottom-0 z-40 border-t">
+      <div className="mx-auto flex max-w-md items-center px-2 py-2 lg:max-w-2xl">
+        {TABS.map((t) => {
+          const active = t.match(path);
+          return (
+            <Link
+              key={t.href}
+              href={t.href}
+              aria-current={active ? "page" : undefined}
+              className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-[15px] active:opacity-70 ${
+                active ? "text-chalk font-medium" : "text-muted hover:text-soft"
+              }`}
+            >
+              <Pending>
+                {t.icon}
+                <span>{t.label}</span>
+              </Pending>
+            </Link>
+          );
+        })}
+      </div>
+    </nav>
   );
 }

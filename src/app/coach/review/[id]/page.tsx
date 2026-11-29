@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { PeakColumn } from "@/components/coach/PeakColumn";
 import { WeekColumn } from "@/components/coach/WeekColumn";
+import { getPeaks, kgText, LIFT_NAMES, plannedText } from "@/lib/peaks";
 import { requireCoach } from "@/lib/auth";
 import { getMyReview, getQueue, knownTags, type Marker } from "@/lib/reviews";
 import { actualLine, kg, setLine, sheetText } from "@/lib/sets";
@@ -31,7 +33,8 @@ export default async function ReviewPage({ params }: { params: Params }) {
     .from("videos")
     .select(
       `id, r2_key, poster_key, duration_s, actual_kg, actual_reps, actual_rpe, lifter_note,
-       exercises(id, days(number, weeks(sheet_name, max_squat, max_bench, max_deadlift)))`,
+       exercises(id, days(number, weeks(sheet_name, max_squat, max_bench, max_deadlift))),
+       peak_attempts!videos_peak_attempt_id_fkey(lift, attempt, kg, planned_kg, planned_alt_kg, peaks(name, blocks(number)))`,
     )
     .eq("id", id)
     .maybeSingle();
@@ -45,12 +48,24 @@ export default async function ReviewPage({ params }: { params: Params }) {
     };
   } | null;
 
-  const [week, review, tags, queue] = await Promise.all([
+  // A meet attempt instead of a training set.
+  const pa = video.peak_attempts as unknown as {
+    lift: "squat" | "bench" | "deadlift";
+    attempt: number;
+    kg: number | null;
+    planned_kg: number | null;
+    planned_alt_kg: number[] | null;
+    peaks: { name: string; blocks: { number: number } | null } | null;
+  } | null;
+
+  const [week, review, tags, queue, peaks] = await Promise.all([
     link ? getWeek(link.days.weeks.sheet_name) : null,
     getMyReview(id, coach.id),
     knownTags(coach.id),
     getQueue(coach.id),
+    pa ? getPeaks() : Promise.resolve([]),
   ]);
+  const peak = pa?.peaks?.blocks ? (peaks.find((p) => p.number === pa.peaks!.blocks!.number) ?? null) : null;
   const day = week?.days.find((d) => d.number === link?.days.number) ?? null;
   const exercise = day?.exercises.find((e) => e.id === link?.id) ?? null;
 
@@ -73,7 +88,24 @@ export default async function ReviewPage({ params }: { params: Params }) {
   const percent = exercise?.weight_kg && max ? Math.round((Number(exercise.weight_kg) / max) * 100) : null;
   const where = exercise && day ? `Day ${day.number}, ${exercise.role === "top" ? "top set" : "follow-up"}` : null;
 
-  const header = (
+  const ord = ["1st", "2nd", "3rd"];
+  const attemptKg = pa ? (pa.kg ?? pa.planned_kg) : null;
+  const attemptPlan = pa
+    ? plannedText({ planned_kg: pa.planned_kg === null ? null : Number(pa.planned_kg), planned_alt_kg: (pa.planned_alt_kg ?? []).map(Number) })
+    : null;
+  const header = pa ? (
+    <div className="mt-6">
+      <h1 className="font-display text-[44px] leading-[0.95] font-extrabold uppercase lg:text-[52px]">
+        {LIFT_NAMES[pa.lift]}
+        {attemptKg !== null && ` ${kgText(Number(attemptKg))} kg`}
+      </h1>
+      <p className="text-muted mt-2 text-[17px]">
+        {pa.peaks?.name}, {ord[pa.attempt - 1]} attempt.
+        {attemptPlan && attemptPlan !== kgText(Number(attemptKg)) ? ` Planned ${attemptPlan}.` : ""}
+      </p>
+      {video.lifter_note && <p className="mt-4 text-[17px] leading-relaxed whitespace-pre-line">“{video.lifter_note}”</p>}
+    </div>
+  ) : (
     <div className="mt-6">
       <h1 className="font-display text-[44px] leading-[0.95] font-extrabold uppercase lg:text-[52px]">
         {exercise?.name ?? "Lift"}
@@ -119,7 +151,9 @@ export default async function ReviewPage({ params }: { params: Params }) {
       nextHref={nextId ? `/coach/review/${nextId}` : "/coach"}
       skipHref={nextId ? `/coach/review/${nextId}` : null}
       header={header}
-      weekColumn={week ? <WeekColumn week={week} currentVideoId={id} /> : null}
+      weekColumn={
+        peak ? <PeakColumn peak={peak} currentVideoId={id} /> : week ? <WeekColumn week={week} currentVideoId={id} /> : null
+      }
     />
   );
 }

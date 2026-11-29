@@ -3,7 +3,7 @@ import { PageContainer } from "@/components/PageContainer";
 /** Shown at once when the review queue opens. */
 export default function CoachLoading() {
   return (
-    <PageContainer className="lg:pt-10">
+    <PageContainer>
       <div role="status" aria-busy="true" aria-label="Loading reviews">
         <span className="skeleton mt-6 block h-5 w-48" />
         <span className="skeleton mt-3 block h-14 w-64" />
