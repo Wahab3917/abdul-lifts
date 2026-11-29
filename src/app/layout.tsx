@@ -18,6 +18,10 @@ const barlowCondensed = Barlow_Condensed({
 export const metadata: Metadata = {
   title: "Abdul Lifts",
   description: "Abdul's powerlifting training, filmed and reviewed.",
+  applicationName: "Abdul Lifts",
+  // iPhone "Add to Home Screen": full screen, the page runs under the status bar
+  // (screens already pad for the notch with safe-area insets).
+  appleWebApp: { capable: true, title: "Abdul Lifts", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = {
