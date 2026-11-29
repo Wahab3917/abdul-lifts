@@ -15,13 +15,29 @@ const barlowCondensed = Barlow_Condensed({
   weight: ["700", "800"],
 });
 
+// Absolute links in share previews need the site's address. On Vercel this is the
+// production domain; locally it falls back to the live URL.
+const siteUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  : "https://abdul-lifts.vercel.app";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: "Abdul Lifts",
   description: "Abdul's powerlifting training, filmed and reviewed.",
   applicationName: "Abdul Lifts",
   // iPhone "Add to Home Screen": full screen, the page runs under the status bar
   // (screens already pad for the notch with safe-area insets).
   appleWebApp: { capable: true, title: "Abdul Lifts", statusBarStyle: "black-translucent" },
+  // Link previews (WhatsApp, iMessage...). The image is src/app/opengraph-image.tsx.
+  openGraph: {
+    type: "website",
+    url: "/",
+    siteName: "Abdul Lifts",
+    title: "Abdul Lifts",
+    description: "Abdul's powerlifting training, filmed and reviewed.",
+  },
+  twitter: { card: "summary_large_image", title: "Abdul Lifts", description: "Abdul's powerlifting training, filmed and reviewed." },
 };
 
 export const viewport: Viewport = {

@@ -5,7 +5,9 @@ import { hasSupabaseEnv, supabasePublishableKey, supabaseUrl } from "@/lib/env";
 // Paths anyone can open without logging in.
 function isPublicPath(path: string) {
   // API routes check their own access (e.g. the cron secret).
-  return path === "/" || path === "/login" || path.startsWith("/api/");
+  if (path === "/" || path === "/login" || path.startsWith("/api/")) return true;
+  // Link previews and home-screen install must work without a login.
+  return /^\/(opengraph-image|twitter-image|apple-icon|icon-[\w-]+\.png|manifest\.webmanifest)/.test(path);
 }
 
 /**
@@ -57,6 +59,6 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     // Everything except static files, images, the home-screen icons and the app manifest.
-    "/((?!_next/static|_next/image|favicon.ico|apple-icon|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|apple-icon|opengraph-image|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };
