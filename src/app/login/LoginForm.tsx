@@ -6,7 +6,7 @@ import { Button, Field, FormMessage } from "@/components/Form";
 
 const tabs = [
   { id: "lifter", label: "Lifter", placeholder: "abdul@…" },
-  { id: "coach", label: "Coach", placeholder: "wasiq@…" },
+  { id: "coach", label: "Coach", placeholder: "coach@…" },
 ] as const;
 
 export function LoginForm() {
