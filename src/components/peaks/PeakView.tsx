@@ -66,11 +66,22 @@ export async function PeakView({ number, base, coach = false }: { number: number
         })}
       </nav>
 
-      {!hasPlan && (
-        <p className="text-muted mt-6 text-[17px] leading-relaxed">
-          {peak.name}’s attempts aren’t in the sheet yet.
-          {coach ? " Add a P" + peak.number + " tab with the plan." : " Your coach adds them when it’s time; you can also add them here."}
+      {/* One line about what's next: the countdown for the coming peak, or that a
+          past peak has no plan in the sheet. */}
+      {isNext ? (
+        <p className="mt-6 text-[17px] leading-relaxed">
+          {peakCountdown(home.week) ?? `${peak.name} is coming up.`}
+          {!hasPlan &&
+            (coach
+              ? ` Add a P${peak.number} tab to the sheet with the attempts when it’s time.`
+              : " Your coach adds the attempts to the sheet when it’s time.")}
         </p>
+      ) : (
+        !hasPlan && (
+          <p className="text-muted mt-6 text-[17px] leading-relaxed">
+            {peak.name}’s attempts aren’t in the sheet.{coach ? "" : " You can add them here."}
+          </p>
+        )
       )}
 
       {hasBests && (
@@ -116,18 +127,6 @@ export async function PeakView({ number, base, coach = false }: { number: number
 
       <MaxChart bars={bars} />
 
-      {isNext && (
-        <section className="border-line mt-10 border-t pt-6">
-          <h2 className="text-[19px] font-semibold">{peak.name}</h2>
-          <p className="mt-1 text-[17px] leading-relaxed">
-            {peakCountdown(home.week) ?? "Coming up."}
-            {!hasPlan &&
-              (coach
-                ? ` Add a P${peak.number} tab to the sheet with the attempts when it’s time.`
-                : " Your coach plans attempts here when it’s time.")}
-          </p>
-        </section>
-      )}
     </PageContainer>
   );
 }
