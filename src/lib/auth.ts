@@ -34,7 +34,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 
 /** Where each role lands after logging in. */
 export function homeFor(role: Role) {
-  return role === "lifter" ? "/home" : "/queue";
+  return role === "lifter" ? "/home" : "/coach";
 }
 
 export async function requireUser() {

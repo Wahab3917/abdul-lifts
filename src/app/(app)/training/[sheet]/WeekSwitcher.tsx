@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { WeekTab } from "@/lib/training";
 
-const sheetHref = (sheet: string) => `/training/${encodeURIComponent(sheet)}`;
 
 type Cycle = { number: number; name: string; firstSheet: string | undefined };
 
@@ -14,6 +13,8 @@ type Props = {
   cycleNumber: number;
   tabs: WeekTab[];
   cycles: Cycle[];
+  /** "/training" for Abdul, "/coach/program" for the coach. */
+  base?: string;
   /** Shown at the right of the title (the Sync button). */
   action?: React.ReactNode;
   /** Everything under the tabs: warnings, days, buttons. Replaced by a skeleton while switching. */
@@ -25,7 +26,8 @@ type Props = {
  * and shows a skeleton of the days until the new week arrives (the page is dynamic,
  * so without this the old week just sits there while it loads).
  */
-export function WeekSwitcher({ sheet, cycleNumber, tabs, cycles, action, children }: Props) {
+export function WeekSwitcher({ sheet, cycleNumber, tabs, cycles, base = "/training", action, children }: Props) {
+  const sheetHref = (s: string) => `${base}/${encodeURIComponent(s)}`;
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [target, setTarget] = useState<string | null>(null);

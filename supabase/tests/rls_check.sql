@@ -140,6 +140,24 @@ do $$ begin
 exception when insufficient_privilege then raise notice 'PASS coach cannot review unsent videos';
 end $$;
 
+do $$
+declare n int;
+begin
+  update public.reviews set technique = 8, seen_at = null
+  where video_id = '00000000-0000-0000-0000-0000000000f1';
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL coach could not edit own review (% rows)', n; end if;
+  raise notice 'PASS coach edits own review';
+end $$;
+
+do $$ begin
+  perform public.mark_reviews_seen(array(select id from public.reviews));
+  if exists (select 1 from public.reviews where seen_at is not null) then
+    raise exception 'FAIL coach marked a review seen';
+  end if;
+  raise notice 'PASS coach cannot mark reviews seen';
+end $$;
+
 do $$ begin
   insert into public.reviews (video_id, technique) values ('00000000-0000-0000-0000-0000000000f3', 5);
   raise exception 'FAIL coach reviewed a video still uploading';
@@ -204,6 +222,23 @@ do $$ begin
   insert into public.reviews (video_id, technique) values ('00000000-0000-0000-0000-0000000000f1', 9);
   raise exception 'FAIL lifter wrote a review';
 exception when insufficient_privilege then raise notice 'PASS lifter cannot write reviews';
+end $$;
+
+do $$
+declare n int;
+begin
+  update public.reviews set technique = 1;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL lifter edited a review'; end if;
+  raise notice 'PASS lifter cannot edit reviews';
+end $$;
+
+do $$ begin
+  perform public.mark_reviews_seen(array(select id from public.reviews));
+  if exists (select 1 from public.reviews where seen_at is null) then
+    raise exception 'FAIL lifter could not mark reviews seen';
+  end if;
+  raise notice 'PASS lifter marks reviews seen';
 end $$;
 
 reset role;

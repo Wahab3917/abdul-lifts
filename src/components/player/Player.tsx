@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { usePosterRepair } from "@/components/uploads/usePosterRepair";
 import { clock } from "@/lib/time";
 
@@ -11,20 +11,48 @@ export type Marker = { t: number; text: string };
 const SPEEDS = [1, 1.5, 2, 0.5] as const;
 const SKIP_S = 10;
 
+const SEEK_EVENT = "player-seek";
+
+/** Jump the player on this screen to `t` seconds (e.g. from a review marker). */
+export function seekPlayer(t: number) {
+  window.dispatchEvent(new CustomEvent<number>(SEEK_EVENT, { detail: t }));
+}
+
+/** What a parent can do with the player: read the time (for "Mark 0:41"), jump to a marker. */
+export type PlayerApi = { time: () => number; seek: (t: number) => void };
+
 type Props = {
   videoId: string;
   src: string | null;
   poster: string | null;
   durationS: number | null;
-  /** Coach markers (Phase 5 adds them): red ticks on the scrub bar. */
+  /** Coach markers: red ticks on the scrub bar. */
   markers: Marker[];
   backHref: string;
+  /** Lifter only: redraw a missing or black poster (the API is lifter-only). */
+  repairPoster?: boolean;
+  apiRef?: React.Ref<PlayerApi>;
+  /** Extra control at the end of the controls row, given the current time (e.g. "Mark 0:41"). */
+  action?: (time: number) => React.ReactNode;
+  /** Rounded corners and no back arrow, for the desktop review column. */
+  framed?: boolean;
 };
 
 /** Video with 0.5×–2× speed, 10-second skips, full screen and coach markers. Scrolls with the page. */
-export function Player({ videoId, src, poster, durationS, markers, backHref }: Props) {
+export function Player({
+  videoId,
+  src,
+  poster,
+  durationS,
+  markers,
+  backHref,
+  repairPoster = false,
+  apiRef,
+  action,
+  framed = false,
+}: Props) {
   const video = useRef<HTMLVideoElement>(null);
-  usePosterRepair(videoId, poster, src);
+  usePosterRepair(repairPoster ? videoId : null, poster, src);
   const bar = useRef<HTMLDivElement>(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
@@ -79,6 +107,35 @@ export function Player({ videoId, src, poster, durationS, markers, backHref }: P
     setTime(v.currentTime);
   }, []);
 
+  useImperativeHandle(
+    apiRef,
+    () => ({
+      time: () => video.current?.currentTime ?? 0,
+      seek: (t: number) => {
+        const v = video.current;
+        if (!v) return;
+        v.pause();
+        v.currentTime = Math.max(0, t);
+        setTime(v.currentTime);
+      },
+    }),
+    [],
+  );
+
+  useEffect(() => {
+    const onSeek = (e: Event) => {
+      const v = video.current;
+      const t = (e as CustomEvent<number>).detail;
+      if (!v || !Number.isFinite(t)) return;
+      v.pause();
+      v.currentTime = Math.max(0, t);
+      setTime(v.currentTime);
+      v.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+    window.addEventListener(SEEK_EVENT, onSeek);
+    return () => window.removeEventListener(SEEK_EVENT, onSeek);
+  }, []);
+
   // Full screen: the standard API on desktop and Android, the video's own on iPhone.
   const fullscreen = () => {
     const v = video.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null;
@@ -130,13 +187,15 @@ export function Player({ videoId, src, poster, durationS, markers, backHref }: P
     "text-soft hover:text-chalk flex size-11 items-center justify-center rounded-full active:scale-95";
 
   return (
-    <div className="bg-iron pt-[env(safe-area-inset-top)]">
-      <div className="relative mx-auto max-w-2xl">
-        <Link href={backHref} aria-label="Back to the day" className={`${iconBtn} absolute top-2 left-2 z-10 bg-iron/60`}>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-            <path d="m15 5-7 7 7 7" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </Link>
+    <div className={framed ? "" : "bg-iron pt-[env(safe-area-inset-top)]"}>
+      <div className={`relative mx-auto ${framed ? "overflow-hidden rounded-2xl" : "max-w-2xl"}`}>
+        {!framed && (
+          <Link href={backHref} aria-label="Back" className={`${iconBtn} absolute top-2 left-2 z-10 bg-iron/60`}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="m15 5-7 7 7 7" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </Link>
+        )}
         {src && (
           <button
             type="button"
@@ -157,7 +216,7 @@ export function Player({ videoId, src, poster, durationS, markers, backHref }: P
             playsInline
             preload="metadata"
             onClick={toggle}
-            className="bg-surface block max-h-[56vh] w-full object-contain"
+            className={`bg-surface block w-full object-contain ${framed ? "max-h-[62vh]" : "max-h-[56vh]"}`}
           />
         ) : (
           <div className="bg-surface flex aspect-video items-center justify-center">
@@ -167,7 +226,7 @@ export function Player({ videoId, src, poster, durationS, markers, backHref }: P
       </div>
 
       {src && (
-        <div className="mx-auto max-w-2xl px-safe pb-3">
+        <div className={framed ? "pb-3" : "mx-auto max-w-2xl px-safe pb-3"}>
           <div
             ref={bar}
             role="slider"
@@ -229,6 +288,7 @@ export function Player({ videoId, src, poster, durationS, markers, backHref }: P
               {speed}×
             </button>
           </div>
+          {action && <div className="mt-2">{action(time)}</div>}
         </div>
       )}
     </div>

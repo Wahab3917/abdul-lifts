@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { isActive, uploadStatus, useUpload } from "@/components/uploads/UploadProvider";
+import { ReviewBadge } from "@/components/LightsDots";
 import { VideoThumb } from "@/components/VideoThumb";
 import { usePosterRepair } from "@/components/uploads/usePosterRepair";
 import { clock } from "@/lib/time";
@@ -12,7 +13,15 @@ type Props = {
   label: string;
   /** Actual "65 × 2 @ 7" once entered, otherwise the sheet's "65 × 2". */
   line: string;
-  video: { id: string; posterUrl: string | null; videoUrl: string | null; durationS: number | null } | null;
+  video: {
+    id: string;
+    posterUrl: string | null;
+    videoUrl: string | null;
+    durationS: number | null;
+    /** The coach has reviewed it; `lights` are theirs, if they judged them. */
+    reviewed: boolean;
+    lights: boolean[] | null;
+  } | null;
   unfinishedUpload: boolean;
 };
 
@@ -60,6 +69,9 @@ export function VideoSlot({ exerciseId, label, line, video, unfinishedUpload }: 
       <Link href={`/videos/${video.id}`} className="group block rounded-2xl active:scale-[0.98]" aria-label={`Play ${label.toLowerCase()}, ${line}`}>
         <div className={tile}>
           <VideoThumb posterUrl={video.posterUrl} videoUrl={video.videoUrl} className="transition-opacity group-hover:opacity-85" />
+          <span className="absolute top-2 right-2">
+            <ReviewBadge reviewed={video.reviewed} lights={video.lights} />
+          </span>
           {video.durationS !== null && (
             <span className="bg-iron/70 absolute bottom-2 left-2 rounded-md px-1.5 py-0.5 text-[14px] font-semibold">
               {clock(video.durationS)}

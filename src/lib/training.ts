@@ -3,7 +3,15 @@ import { createClient } from "@/lib/supabase/server";
 import type { Exercise } from "@/lib/sets";
 
 const VIDEO_FIELDS =
-  "id, r2_key, poster_key, duration_s, uploaded_at, sent_at, actual_kg, actual_reps, actual_rpe, lifter_note, created_at";
+  "id, r2_key, poster_key, duration_s, uploaded_at, sent_at, actual_kg, actual_reps, actual_rpe, lifter_note, created_at, reviews(id, lights, technique, seen_at)";
+
+/** Enough of a review to show its lights and score on a tile or a row. */
+export type ReviewSummary = {
+  id: string;
+  lights: boolean[] | null;
+  technique: number | null;
+  seen_at: string | null;
+};
 
 /** A finished video for a set. */
 export type VideoSummary = {
@@ -18,6 +26,7 @@ export type VideoSummary = {
   actual_rpe: number | null;
   lifter_note: string | null;
   created_at: string;
+  reviews: ReviewSummary[] | null;
 };
 
 export type SetExercise = Exercise & {

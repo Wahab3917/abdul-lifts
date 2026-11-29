@@ -10,7 +10,10 @@ import { signedVideoUrl } from "@/lib/video-urls";
 import { DaySheet } from "./DaySheet";
 import { sharedRpe } from "@/components/SheetTable";
 import { DeleteVideo } from "./DeleteVideo";
-import { Player, type Marker } from "./Player";
+import { ReviewPanel, type LiftReview } from "./ReviewPanel";
+import { lightsLine } from "@/lib/reviews";
+import { timeAgo } from "@/lib/time";
+import { Player, type Marker } from "@/components/player/Player";
 
 type Params = Promise<{ id: string }>;
 
@@ -27,7 +30,7 @@ export default async function LiftPage({ params }: { params: Params }) {
     .select(
       `id, r2_key, poster_key, duration_s, uploaded_at, sent_at, actual_kg, actual_reps, actual_rpe, lifter_note,
        exercises(id, days(number, weeks(sheet_name))),
-       reviews(markers)`,
+       reviews(id, lights, technique, tags, remark, next_idea, markers, seen_at, updated_at, profiles(name))`,
     )
     .eq("id", id)
     .maybeSingle();
@@ -46,10 +49,37 @@ export default async function LiftPage({ params }: { params: Params }) {
   const plannedRpe = exercise ? (exercise.rpe !== null ? kg(Number(exercise.rpe)) : exercise.rpe_text) : null;
   const dayHref = week && day ? `/training/${encodeURIComponent(week.sheet_name)}/day/${day.number}` : "/training";
 
-  const markers: Marker[] = ((video.reviews ?? []) as { markers: Marker[] | null }[])
-    .flatMap((r) => r.markers ?? [])
+  type RawReview = {
+    id: string;
+    lights: boolean[] | null;
+    technique: number | null;
+    tags: string[] | null;
+    remark: string | null;
+    next_idea: string | null;
+    markers: Marker[] | null;
+    seen_at: string | null;
+    updated_at: string;
+    profiles: { name: string | null } | null;
+  };
+  const rawReview = ((video.reviews ?? []) as unknown as RawReview[])[0] ?? null;
+  const markers: Marker[] = (rawReview?.markers ?? [])
     .filter((m) => typeof m?.t === "number")
     .sort((a, b) => a.t - b.t);
+  const review: LiftReview | null = rawReview
+    ? {
+        id: rawReview.id,
+        coachName: rawReview.profiles?.name?.split(" ")[0] ?? "your coach",
+        when: timeAgo(rawReview.updated_at),
+        lights: rawReview.lights,
+        lightsText: lightsLine(rawReview.lights),
+        technique: rawReview.technique,
+        tags: rawReview.tags ?? [],
+        remark: rawReview.remark,
+        nextIdea: rawReview.next_idea,
+        markers,
+        unseen: !rawReview.seen_at,
+      }
+    : null;
 
   const src = video.uploaded_at ? signedVideoUrl(video.r2_key) : null;
   const poster = video.poster_key ? signedVideoUrl(video.poster_key) : null;
@@ -81,12 +111,18 @@ export default async function LiftPage({ params }: { params: Params }) {
 
   return (
     <>
-      <Player videoId={video.id} src={src} poster={poster} durationS={video.duration_s === null ? null : Number(video.duration_s)} markers={markers} backHref={dayHref} />
+      <Player videoId={video.id} repairPoster src={src} poster={poster} durationS={video.duration_s === null ? null : Number(video.duration_s)} markers={markers} backHref={dayHref} />
 
       <PageContainer>
         <h1 className="mt-6 text-[22px] font-semibold">{exercise ? setLabel(exercise) : "Video"}</h1>
         <p className="text-muted mt-0.5 text-[15px]">
-          {!video.uploaded_at ? "Still uploading" : video.sent_at ? "Sent to coach" : "Not sent to coach yet"}
+          {!video.uploaded_at
+            ? "Still uploading"
+            : review
+              ? "Reviewed"
+              : video.sent_at
+                ? "Sent to coach"
+                : "Not sent to coach yet"}
         </p>
 
         <dl className="mt-5 flex gap-10">
@@ -113,6 +149,8 @@ export default async function LiftPage({ params }: { params: Params }) {
             The sheet says {kg(Number(exercise.weight_raw))} kg here. Showing {kg(Number(exercise.weight_kg))} until your coach fixes it.
           </SheetWarning>
         )}
+
+        {review && <ReviewPanel review={review} />}
 
         {/* Notes sit together in one panel, split by space rather than lines. */}
         {(exercise?.notes || video.lifter_note) && (

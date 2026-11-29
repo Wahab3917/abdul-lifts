@@ -96,6 +96,8 @@ Rules:
 
 Lifter: Home (lifter), Home (public), Log in, Training week, Day, Lift (with the Day sheet panel that slides up over the lower half while the video keeps playing), Upload, Peaks, Peak attempt.
 Coach: Review queue, Review a lift (three lights, technique 1–10, tags, remark, markers, idea for next session), Desktop three-column review view.
+- Coach routes live under `/coach` (`src/app/coach`, guarded by `requireCoach()` in its layout): `/coach` queue, `/coach/review/[id]`, `/coach/program/...` (read-only, same `WeekView`/`DayView` as Abdul's Training with `coach`), `/coach/peaks`. `/queue` redirects to `/coach`.
+- Reviews: one per coach and video, saved with `saveReview` (upsert). Editing a review clears `seen_at` so it shows as new again; Abdul marks reviews seen through `mark_reviews_seen()` (he can't edit reviews). The player is shared (`src/components/player/Player.tsx`); `seekPlayer(t)` jumps it from review markers.
 
 ## Working style
 

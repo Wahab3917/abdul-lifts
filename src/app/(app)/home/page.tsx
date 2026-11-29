@@ -5,12 +5,31 @@ import { WeekSection } from "@/components/WeekSection";
 import { Wordmark } from "@/components/Wordmark";
 import { getLifterHome, getPublicHome, kg, total } from "@/lib/home-data";
 import { getCurrentSheet } from "@/lib/training";
+import { createClient } from "@/lib/supabase/server";
+
+/** Reviews Abdul hasn't opened yet, newest first, with "Squat, top set" for the newest. */
+async function getNewReviews() {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("reviews")
+    .select("id, video_id, updated_at, videos(exercises(name, role))")
+    .is("seen_at", null)
+    .order("updated_at", { ascending: false });
+  return (data ?? []).map((r) => {
+    const e = (r.videos as unknown as { exercises: { name: string; role: string } | null } | null)?.exercises;
+    return {
+      videoId: r.video_id as string,
+      label: e ? `${e.name}, ${e.role === "top" ? "top set" : "follow-up"}` : "A lift",
+    };
+  });
+}
 
 export default async function LifterHomePage() {
-  const [{ blockName, maxes, previous, week }, publicHome, sheet] = await Promise.all([
+  const [{ blockName, maxes, previous, week }, publicHome, sheet, newReviews] = await Promise.all([
     getLifterHome(),
     getPublicHome(),
     getCurrentSheet(),
+    getNewReviews(),
   ]);
   const totalKg = maxes ? total(maxes) : null;
   const gain = totalKg !== null && previous ? totalKg - previous.total : null;
@@ -84,6 +103,23 @@ export default async function LifterHomePage() {
             <p className="text-muted mt-10 text-[15px]">
               No training maxes for the current block yet.
             </p>
+          )}
+
+          {newReviews.length > 0 && (
+            <Link
+              href={`/videos/${newReviews[0].videoId}`}
+              className="bg-surface hover:bg-line mt-8 flex min-h-16 items-center justify-between gap-4 rounded-2xl px-4 py-3 transition-colors active:scale-[0.99]"
+            >
+              <span>
+                <span className="block text-[17px] font-semibold">
+                  {newReviews.length === 1 ? "1 new review" : `${newReviews.length} new reviews`}
+                </span>
+                <span className="text-muted block text-[15px]">{newReviews[0].label}</span>
+              </span>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-muted shrink-0" aria-hidden="true">
+                <path d="m9 6 6 6-6 6" />
+              </svg>
+            </Link>
           )}
 
           {week && <WeekSection week={week} title="This week" sheet={sheet ?? undefined} />}
