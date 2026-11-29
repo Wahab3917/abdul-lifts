@@ -16,3 +16,10 @@ export function timeAgo(iso: string, now = Date.now()) {
   }
   return "just now";
 }
+
+/** Video length: "0:48", "1:12". */
+export function clock(seconds: number | null | undefined) {
+  if (seconds === null || seconds === undefined || !Number.isFinite(Number(seconds))) return "";
+  const s = Math.max(0, Math.round(Number(seconds)));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}

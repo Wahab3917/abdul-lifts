@@ -1,0 +1,10 @@
+# Cloudflare Worker that serves videos from R2. Deploy from this folder:
+#   pnpm dlx wrangler deploy
+#   pnpm dlx wrangler secret put VIDEO_URL_SECRET   (same value as in .env.local)
+name = "abdul-lifts-video"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[[r2_buckets]]
+binding = "VIDEOS"
+bucket_name = "abdul-lifts-videos"

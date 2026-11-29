@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageContainer } from "@/components/PageContainer";
-import { accessories, accessoryLine, liftsTitle, mainLifts, plannedKg, setLine, type Exercise } from "@/lib/sets";
-import { getWeek } from "@/lib/training";
+import { accessories, accessoryLine, actualLine, liftsTitle, mainLifts, plannedKg, setLine } from "@/lib/sets";
+import { getWeek, type SetExercise } from "@/lib/training";
+import { signedVideoUrl } from "@/lib/video-urls";
 import { NoteForm } from "./NoteForm";
+import { VideoSlot } from "./VideoSlot";
 
 type Params = Promise<{ sheet: string; n: string }>;
 
@@ -53,17 +55,25 @@ export default async function DayPage({ params }: { params: Params }) {
       />
 
       {lifts.map((l, i) => {
-        const name = (l.top ?? l.followup)!.name;
-        const notes = [...new Set([l.top?.notes, l.followup?.notes].filter(Boolean))];
+        const top = l.top as SetExercise | null;
+        const followup = l.followup as SetExercise | null;
+        const name = (top ?? followup)!.name;
+        const yourNotes = [top?.video?.lifter_note, followup?.video?.lifter_note].filter(Boolean);
+        const notes = [...new Set([top?.notes, followup?.notes].filter(Boolean))];
         return (
           <section key={i} className="pt-8">
             <h2 className="text-[22px] font-semibold">{name}</h2>
             <div className="mt-4 grid grid-cols-2 gap-4">
-              <SetSlot label="Top set" exercise={l.top} />
-              <SetSlot label="Follow-up" exercise={l.followup} />
+              <Slot label="Top set" exercise={top} />
+              <Slot label="Follow-up" exercise={followup} />
             </div>
+            {yourNotes.map((note, j) => (
+              <p key={j} className="mt-3 text-[16px] leading-snug whitespace-pre-line">
+                {note}
+              </p>
+            ))}
             {notes.map((note) => (
-              <p key={note} className="text-soft mt-3 text-[16px] leading-snug">
+              <p key={note} className="text-muted mt-3 text-[15px] leading-snug">
                 {note}
               </p>
             ))}
@@ -116,16 +126,25 @@ function Stat({ value, label }: { value: string; label: string }) {
   );
 }
 
-/** Video placeholder (Phase 4 adds upload and playback) with the prescription under it. */
-function SetSlot({ label, exercise }: { label: string; exercise: Exercise | null }) {
+/** A set's video slot, with what was lifted (or the sheet's plan until then). */
+function Slot({ label, exercise }: { label: string; exercise: SetExercise | null }) {
   if (!exercise) return <div />;
+  const v = exercise.video;
   return (
-    <div>
-      <div className="bg-surface flex aspect-[9/8] items-center justify-center rounded-2xl">
-        <span className="text-muted text-[14px]">No video yet</span>
-      </div>
-      <p className="text-muted mt-2 text-[15px]">{label}</p>
-      <p className="font-display text-[24px] leading-tight font-bold">{setLine(exercise)}</p>
-    </div>
+    <VideoSlot
+      exerciseId={exercise.id}
+      label={label}
+      line={(v && actualLine(v, exercise.sets)) ?? setLine(exercise)}
+      video={
+        v
+          ? {
+              id: v.id,
+              posterUrl: v.poster_key ? signedVideoUrl(v.poster_key) : null,
+              durationS: v.duration_s === null ? null : Number(v.duration_s),
+            }
+          : null
+      }
+      unfinishedUpload={exercise.unfinishedUpload}
+    />
   );
 }

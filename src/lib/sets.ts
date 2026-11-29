@@ -82,3 +82,34 @@ export function liftsTitle(lifts: MainLift[]) {
   if (names.length <= 1) return names[0] ?? "";
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
+
+/** What was actually lifted: "65 × 2 @ 7", with the planned sets: "58.5 × 5 ×3". Null until entered. */
+export function actualLine(
+  v: { actual_kg: number | null; actual_reps: number | null; actual_rpe: number | null },
+  sets: number | null,
+) {
+  if (v.actual_kg === null && v.actual_reps === null) return null;
+  const load = v.actual_kg !== null ? kg(Number(v.actual_kg)) : "?";
+  const reps = v.actual_reps ?? "?";
+  const setsPart = sets && sets > 1 ? ` ×${sets}` : "";
+  const rpe = v.actual_rpe !== null ? ` @ ${kg(Number(v.actual_rpe))}` : "";
+  return `${load} × ${reps}${setsPart}${rpe}`;
+}
+
+/** The sheet's exact weight, for "Sheet says 74.75." (flagged typos show the corrected value). */
+export function sheetWeight(e: Exercise) {
+  const n = e.flagged || e.weight_raw === null ? e.weight_kg : e.weight_raw;
+  if (n === null) return null;
+  return String(Math.round(Number(n) * 100) / 100);
+}
+
+/** Loadable weight to start the form with: the sheet weight to the nearest 2.5 kg. */
+export function loadableKg(e: Exercise) {
+  if (e.weight_kg === null) return null;
+  return Math.round(Number(e.weight_kg) / 2.5) * 2.5;
+}
+
+/** "Deficit deadlift, top set" */
+export function setLabel(e: Exercise) {
+  return `${e.name}, ${e.role === "top" ? "top set" : "follow-up"}`;
+}

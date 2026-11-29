@@ -2,8 +2,36 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import type { Exercise } from "@/lib/sets";
 
+const VIDEO_FIELDS =
+  "id, poster_key, duration_s, uploaded_at, sent_at, actual_kg, actual_reps, actual_rpe, lifter_note, created_at";
+
+/** A finished video for a set. */
+export type VideoSummary = {
+  id: string;
+  poster_key: string | null;
+  duration_s: number | null;
+  uploaded_at: string | null;
+  sent_at: string | null;
+  actual_kg: number | null;
+  actual_reps: number | null;
+  actual_rpe: number | null;
+  lifter_note: string | null;
+  created_at: string;
+};
+
+export type SetExercise = Exercise & {
+  /** Uploaded videos for this set (0 or 1). */
+  videoCount: number;
+  /** The set's video, once uploaded. */
+  video: VideoSummary | null;
+  /** The latest upload for this set never finished. */
+  unfinishedUpload: boolean;
+};
+
 const EXERCISE_FIELDS =
-  "id, position, name, role, weight_kg, weight_raw, percent, backoff_percent, rpe, rpe_text, sets, reps, notes, flagged, removed_at, videos(id)";
+  "id, position, name, role, weight_kg, weight_raw, percent, backoff_percent, rpe, rpe_text, sets, reps, notes, flagged, removed_at, videos(" +
+  VIDEO_FIELDS +
+  ")";
 
 type Block = { id: number; kind: "cycle" | "deload" | "peak"; number: number; name: string };
 
@@ -13,7 +41,7 @@ export type DayData = {
   label: string | null;
   lifter_note: string | null;
   session_rpe: number | null;
-  exercises: (Exercise & { videoCount: number })[];
+  exercises: SetExercise[];
 };
 
 export type WeekData = {
@@ -25,7 +53,15 @@ export type WeekData = {
   days: DayData[];
 };
 
-type RawExercise = Exercise & { removed_at: string | null; videos: { id: string }[] | null };
+type RawExercise = Exercise & { removed_at: string | null; videos: VideoSummary[] | null };
+
+/** One video per set: the newest finished upload, plus whether a newer one failed. */
+function setVideo(videos: VideoSummary[]) {
+  const byNewest = [...videos].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const video = byNewest.find((v) => v.uploaded_at) ?? null;
+  const unfinishedUpload = !!byNewest[0] && !byNewest[0].uploaded_at;
+  return { video, unfinishedUpload, videoCount: video ? 1 : 0 };
+}
 type RawDay = Omit<DayData, "exercises"> & { removed_at: string | null; exercises: RawExercise[] };
 
 function cleanDays(days: RawDay[]): DayData[] {
@@ -42,7 +78,7 @@ function cleanDays(days: RawDay[]): DayData[] {
         .filter((e) => !e.removed_at)
         .map((e) => {
           const { videos, ...rest } = e;
-          return { ...rest, videoCount: videos?.length ?? 0 };
+          return { ...rest, ...setVideo(videos ?? []) };
         }),
     }));
 }

@@ -126,7 +126,11 @@ export function BottomNavView({ activeHref }: { activeHref: string | null }) {
   );
 }
 
+/** Full-screen views (Upload, Lift) have no nav. */
+const NO_NAV = ["/upload", "/videos/"];
+
 export function BottomNav() {
   const pathname = usePathname();
+  if (NO_NAV.some((p) => pathname === p || pathname.startsWith(p.endsWith("/") ? p : `${p}/`))) return null;
   return <BottomNavView activeHref={pathname} />;
 }

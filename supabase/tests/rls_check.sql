@@ -38,12 +38,14 @@ from test_day d, (values
   (2, 'Leg press', null, 3, '10', 'accessory')
 ) as p (position, name, kg, sets, reps, role);
 
-insert into public.videos (id, exercise_id, r2_key, sent_at)
-select v.id::uuid, e.id, v.k, v.sent
+insert into public.videos (id, exercise_id, r2_key, sent_at, uploaded_at)
+select v.id::uuid, e.id, v.k, v.sent, v.up
 from (values
-  ('00000000-0000-0000-0000-0000000000f1', 'sent.mp4', now()),
-  ('00000000-0000-0000-0000-0000000000f2', 'unsent.mp4', null::timestamptz)
-) as v (id, k, sent)
+  ('00000000-0000-0000-0000-0000000000f1', 'sent.mp4', now(), now()),
+  ('00000000-0000-0000-0000-0000000000f2', 'unsent.mp4', null::timestamptz, now()),
+  -- Sent mid-upload: hidden from the coach until the file is in R2.
+  ('00000000-0000-0000-0000-0000000000f3', 'uploading.mp4', now(), null::timestamptz)
+) as v (id, k, sent, up)
 join public.exercises e on e.day_id = (select id from test_day) and e.name = 'Squat' and e.role = 'top';
 
 -- Anonymous -----------------------------------------------------------------
@@ -92,10 +94,10 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 set local role authenticated;
 
 do $$ begin
-  if (select count(*) from public.videos where r2_key in ('sent.mp4', 'unsent.mp4')) <> 1 then
+  if (select count(*) from public.videos where r2_key in ('sent.mp4', 'unsent.mp4', 'uploading.mp4')) <> 1 then
     raise exception 'FAIL coach video count';
   end if;
-  raise notice 'PASS coach sees only the sent video';
+  raise notice 'PASS coach sees only the sent, uploaded video';
   if (select count(*) from public.exercises where day_id = (select id from test_day)) <> 3 then
     raise exception 'FAIL coach exercise read';
   end if;
@@ -139,6 +141,12 @@ exception when insufficient_privilege then raise notice 'PASS coach cannot revie
 end $$;
 
 do $$ begin
+  insert into public.reviews (video_id, technique) values ('00000000-0000-0000-0000-0000000000f3', 5);
+  raise exception 'FAIL coach reviewed a video still uploading';
+exception when insufficient_privilege then raise notice 'PASS coach cannot review a video still uploading';
+end $$;
+
+do $$ begin
   insert into public.reviews (video_id, coach_id, technique)
   values ('00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-00000000000a', 5);
   raise exception 'FAIL coach wrote a review as someone else';
@@ -174,10 +182,10 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 set local role authenticated;
 
 do $$ declare n int; begin
-  if (select count(*) from public.videos where r2_key in ('sent.mp4', 'unsent.mp4')) <> 2 then
+  if (select count(*) from public.videos where r2_key in ('sent.mp4', 'unsent.mp4', 'uploading.mp4')) <> 3 then
     raise exception 'FAIL lifter video count';
   end if;
-  raise notice 'PASS lifter sees all videos';
+  raise notice 'PASS lifter sees all videos, including unfinished uploads';
   if (select count(*) from public.sync_runs) = 0 then raise exception 'FAIL lifter sync runs'; end if;
   raise notice 'PASS lifter reads sync runs';
   update public.exercises set notes = 'ok' where day_id = (select id from test_day);
