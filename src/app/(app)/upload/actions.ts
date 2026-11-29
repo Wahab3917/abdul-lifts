@@ -13,50 +13,62 @@ function numberOrNull(raw: FormDataEntryValue | null) {
   return s === "" ? null : Number(s);
 }
 
+export type SetDetails = {
+  videoId: string;
+  /** "Squat, top set", for error messages. */
+  label: string;
+  kg: string;
+  reps: string;
+  rpe: string;
+  note: string;
+};
+
 /**
- * Saves what was lifted and the note for a video. With `send`, also sends it to
- * the coach (they see it once the upload has finished). `done` is where to go after.
+ * Saves every filmed set of a day in one go and sends them all to the coach (each
+ * shows up for them once its upload has finished). Stays on the Upload screen.
  */
-export async function saveVideoDetails(
-  videoId: string,
-  send: boolean,
-  done: string | null,
-  _prev: DetailsState,
-  formData: FormData,
-): Promise<DetailsState> {
+export async function saveDay(sets: SetDetails[]): Promise<DetailsState> {
   await requireLifter();
+  if (sets.length === 0) return { error: "Choose a video first." };
 
-  const kg = numberOrNull(formData.get("actual_kg"));
-  const reps = numberOrNull(formData.get("actual_reps"));
-  const rpe = numberOrNull(formData.get("actual_rpe"));
-  const note = String(formData.get("lifter_note") ?? "").trim();
-
-  if (kg !== null && (!Number.isFinite(kg) || kg < 0 || kg > 1000)) return { error: "Weight should be in kg, like 75." };
-  if (reps !== null && (!Number.isInteger(reps) || reps < 0 || reps > 100)) return { error: "Reps should be a whole number." };
-  if (rpe !== null && (!Number.isFinite(rpe) || rpe < 1 || rpe > 10 || (rpe * 2) % 1 !== 0)) {
-    return { error: "RPE is 1 to 10, in steps of 0.5." };
+  const rows = [];
+  for (const s of sets) {
+    const kg = numberOrNull(s.kg);
+    const reps = numberOrNull(s.reps);
+    const rpe = numberOrNull(s.rpe);
+    const note = s.note.trim();
+    if (kg !== null && (!Number.isFinite(kg) || kg < 0 || kg > 1000)) return { error: `${s.label}: weight should be in kg, like 75.` };
+    if (reps !== null && (!Number.isInteger(reps) || reps < 0 || reps > 100)) return { error: `${s.label}: reps should be a whole number.` };
+    if (rpe !== null && (!Number.isFinite(rpe) || rpe < 1 || rpe > 10 || (rpe * 2) % 1 !== 0)) {
+      return { error: `${s.label}: RPE is 1 to 10, in steps of 0.5.` };
+    }
+    if (note.length > 2000) return { error: `${s.label}: keep the note under 2,000 characters.` };
+    rows.push({ id: s.videoId, kg, reps, rpe, note });
   }
-  if (note.length > 2000) return { error: "Keep the note under 2,000 characters." };
 
   const supabase = await createClient();
-  const { data: video } = await supabase.from("videos").select("id, sent_at").eq("id", videoId).maybeSingle();
-  if (!video) return { error: "That video is gone. Upload it again." };
+  const { data: existing } = await supabase.from("videos").select("id, sent_at").in("id", rows.map((r) => r.id));
+  const sent = new Map((existing ?? []).map((v) => [v.id, v.sent_at]));
+  const now = new Date().toISOString();
 
-  const { error } = await supabase
-    .from("videos")
-    .update({
-      actual_kg: kg === null ? null : Math.round(kg * 10) / 10,
-      actual_reps: reps,
-      actual_rpe: rpe,
-      lifter_note: note || null,
-      ...(send && !video.sent_at ? { sent_at: new Date().toISOString() } : {}),
-    })
-    .eq("id", videoId);
-  if (error) return { error: "Couldn't save. Try again." };
+  for (const r of rows) {
+    if (!sent.has(r.id)) continue; // replaced or deleted meanwhile
+    const { error } = await supabase
+      .from("videos")
+      .update({
+        actual_kg: r.kg === null ? null : Math.round(r.kg * 10) / 10,
+        actual_reps: r.reps,
+        actual_rpe: r.rpe,
+        lifter_note: r.note || null,
+        ...(sent.get(r.id) ? {} : { sent_at: now }),
+      })
+      .eq("id", r.id);
+    if (error) return { error: "Couldn't save. Try again." };
+  }
 
   revalidatePath("/", "layout");
-  if (done) redirect(done);
-  return { ok: send ? "Sent to coach." : "Saved." };
+  const n = rows.filter((r) => sent.has(r.id)).length;
+  return { ok: n === 1 ? "Saved and sent to coach." : `Saved ${n} sets and sent them to coach.` };
 }
 
 /** Deletes a video, its files and its review, then goes back to `done`. */

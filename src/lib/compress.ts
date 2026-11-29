@@ -89,13 +89,21 @@ async function compress(file: File, onProgress: (p: number) => void): Promise<Pr
   } catch {
     poster = null;
   }
+  const blob = new Blob([buffer], { type: "video/mp4" });
+  // Second try: let the browser's own player grab the frame from the finished file.
+  if (!poster) poster = (await fromVideoElement(blob)).poster;
 
-  return { blob: new Blob([buffer], { type: "video/mp4" }), contentType: "video/mp4", poster, durationS, compressed: true };
+  return { blob, contentType: "video/mp4", poster, durationS, compressed: true };
 }
 
 /** Upload the file untouched; still try for a duration and a poster with a <video> element. */
 async function original(file: File): Promise<PreparedVideo> {
-  const contentType = originalType(file);
+  const { durationS, poster } = await fromVideoElement(file);
+  return { blob: file, contentType: originalType(file), poster, durationS, compressed: false };
+}
+
+/** Duration and a poster frame using a plain <video> element (no WebCodecs needed). */
+async function fromVideoElement(file: Blob): Promise<{ durationS: number | null; poster: Blob | null }> {
   const url = URL.createObjectURL(file);
   const video = document.createElement("video");
   video.muted = true;
@@ -134,5 +142,5 @@ async function original(file: File): Promise<PreparedVideo> {
     video.load();
     URL.revokeObjectURL(url);
   }
-  return { blob: file, contentType, poster, durationS, compressed: false };
+  return { durationS, poster };
 }

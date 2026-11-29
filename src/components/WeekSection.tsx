@@ -1,7 +1,11 @@
+import Link from "next/link";
 import { dayStatus, upcomingLabel, type CurrentWeek } from "@/lib/home-data";
 
-/** "Week 2 of 6" with the progress bar, then this week's days. */
-export function WeekSection({ week, title }: { week: CurrentWeek; title: string }) {
+/**
+ * "Week 2 of 6" with the progress bar, then this week's days. With `sheet` (signed-in
+ * lifter only) each day opens its Day screen; the public home shows them as plain rows.
+ */
+export function WeekSection({ week, title, sheet }: { week: CurrentWeek; title: string; sheet?: string }) {
   const label = upcomingLabel(week);
   const deloadNext = week.upcoming[0]?.kind === "deload";
   const segments = week.weeks_in_block + (deloadNext ? 1 : 0);
@@ -46,13 +50,8 @@ export function WeekSection({ week, title }: { week: CurrentWeek; title: string 
             {week.days.map((day, i) => {
               const status = dayStatus(day);
               const dim = status === "Not started";
-              return (
-                <li
-                  key={day.number}
-                  className={`flex min-h-14 items-center gap-5 py-3 ${
-                    i < week.days.length - 1 ? "border-line border-b" : ""
-                  }`}
-                >
+              const row = (
+                <>
                   <span
                     className={`font-display w-8 text-[22px] leading-none font-bold ${
                       dim ? "text-muted" : ""
@@ -64,6 +63,26 @@ export function WeekSection({ week, title }: { week: CurrentWeek; title: string 
                     {day.lifts ?? "Rest"}
                   </span>
                   <span className="text-muted text-right text-[14px]">{status}</span>
+                  {sheet && (
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-muted -ml-3 shrink-0" aria-hidden="true">
+                      <path d="m9 6 6 6-6 6" />
+                    </svg>
+                  )}
+                </>
+              );
+              const line = i < week.days.length - 1 ? "border-line border-b" : "";
+              return (
+                <li key={day.number} className={line}>
+                  {sheet ? (
+                    <Link
+                      href={`/training/${encodeURIComponent(sheet)}/day/${day.number}`}
+                      className="hover:bg-surface -mx-3 flex min-h-14 items-center gap-5 rounded-xl px-3 py-3 transition-colors active:scale-[0.99]"
+                    >
+                      {row}
+                    </Link>
+                  ) : (
+                    <div className="flex min-h-14 items-center gap-5 py-3">{row}</div>
+                  )}
                 </li>
               );
             })}

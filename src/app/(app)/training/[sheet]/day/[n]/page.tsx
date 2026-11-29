@@ -1,7 +1,9 @@
+import { connection } from "next/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ClampedNote } from "@/components/ClampedNote";
 import { PageContainer } from "@/components/PageContainer";
-import { accessories, accessoryLine, actualLine, liftsTitle, mainLifts, plannedKg, setLine } from "@/lib/sets";
+import { accessories, accessoryLine, actualLine, liftsTitle, mainLifts, plannedKg, setLine, sheetText } from "@/lib/sets";
 import { getWeek, type SetExercise } from "@/lib/training";
 import { signedVideoUrl } from "@/lib/video-urls";
 import { NoteForm } from "./NoteForm";
@@ -10,6 +12,8 @@ import { VideoSlot } from "./VideoSlot";
 type Params = Promise<{ sheet: string; n: string }>;
 
 export default async function DayPage({ params }: { params: Params }) {
+  // Reads the clock (sync times, signed video links), so it renders per request.
+  await connection();
   const { sheet: rawSheet, n } = await params;
   const sheet = decodeURIComponent(rawSheet);
   const week = await getWeek(sheet);
@@ -18,6 +22,9 @@ export default async function DayPage({ params }: { params: Params }) {
 
   const lifts = mainLifts(day.exercises);
   const extras = accessories(day.exercises);
+  // When every accessory has the same RPE (usually 9), say it once instead of on each row.
+  const rpes = new Set(extras.map((e) => (e.rpe !== null ? String(Number(e.rpe)) : null)));
+  const sharedRpe = extras.length > 1 && rpes.size === 1 ? [...rpes][0] : null;
   const videos = day.exercises.reduce((sum, e) => sum + e.videoCount, 0);
   const moved = Math.round(plannedKg(day.exercises));
   const weekLabel = week.block.kind === "deload" ? "Deload" : `Week ${week.number}`;
@@ -58,8 +65,6 @@ export default async function DayPage({ params }: { params: Params }) {
         const top = l.top as SetExercise | null;
         const followup = l.followup as SetExercise | null;
         const name = (top ?? followup)!.name;
-        const yourNotes = [top?.video?.lifter_note, followup?.video?.lifter_note].filter(Boolean);
-        const notes = [...new Set([top?.notes, followup?.notes].filter(Boolean))];
         return (
           <section key={i} className="pt-8">
             <h2 className="text-[22px] font-semibold">{name}</h2>
@@ -67,24 +72,19 @@ export default async function DayPage({ params }: { params: Params }) {
               <Slot label="Top set" exercise={top} />
               <Slot label="Follow-up" exercise={followup} />
             </div>
-            {yourNotes.map((note, j) => (
-              <p key={j} className="mt-3 text-[16px] leading-snug whitespace-pre-line">
-                {note}
-              </p>
-            ))}
-            {notes.map((note) => (
-              <p key={note} className="text-muted mt-3 text-[15px] leading-snug">
-                {note}
-              </p>
-            ))}
           </section>
         );
       })}
 
       {extras.length > 0 && (
         <details className="border-line group mt-8 border-t">
-          <summary className="hover:text-soft flex min-h-14 cursor-pointer list-none items-center justify-between text-[19px] font-semibold">
-            {extras.length} {extras.length === 1 ? "accessory" : "accessories"}
+          <summary className="hover:text-soft flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-2">
+            <span>
+              <span className="block text-[19px] font-semibold">
+                {extras.length} {extras.length === 1 ? "accessory" : "accessories"}
+              </span>
+              {sharedRpe && <span className="text-muted block text-[15px]">All at RPE {sharedRpe}</span>}
+            </span>
             <svg
               width="22"
               height="22"
@@ -92,25 +92,25 @@ export default async function DayPage({ params }: { params: Params }) {
               fill="none"
               stroke="currentColor"
               strokeWidth="2"
-              className="transition-transform group-open:rotate-180"
+              className="shrink-0 transition-transform group-open:rotate-180"
               aria-hidden="true"
             >
               <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </summary>
-          <ul className="pb-4">
-            {extras.map((e) => (
-              <li key={e.id} className="border-line border-t py-3">
-                <div className="flex items-baseline justify-between gap-4">
-                  <span className="text-[17px]">{e.name}</span>
-                  <span className="font-display text-[20px] font-bold whitespace-nowrap">
-                    {accessoryLine(e)}
-                  </span>
-                </div>
-                {e.notes && <p className="text-muted mt-1 text-[15px] leading-snug">{e.notes}</p>}
+          {/* One table: a surface panel with two alternating tones, so every row stands off the page. */}
+          <ol className="bg-surface border-line mt-2 mb-4 overflow-hidden rounded-2xl border">
+            {extras.map((e, i) => (
+              <li key={e.id} className="even:bg-line/45 grid grid-cols-[1.5rem_1fr_auto] items-baseline gap-x-3 px-4 py-3.5">
+                <span className="font-display text-muted text-[18px] font-bold tabular-nums">{i + 1}</span>
+                <span className="text-[17px]">{e.name}</span>
+                <span className="font-display text-[20px] font-bold whitespace-nowrap">
+                  {accessoryLine(e, { rpe: !sharedRpe })}
+                </span>
+                {e.notes && <ClampedNote text={sheetText(e.notes)} className="col-start-2 col-end-4 mt-1" />}
               </li>
             ))}
-          </ul>
+          </ol>
         </details>
       )}
     </PageContainer>
@@ -140,6 +140,8 @@ function Slot({ label, exercise }: { label: string; exercise: SetExercise | null
           ? {
               id: v.id,
               posterUrl: v.poster_key ? signedVideoUrl(v.poster_key) : null,
+              // No poster (it failed to save): the tile shows a frame from the video itself.
+              videoUrl: v.poster_key ? null : signedVideoUrl(v.r2_key),
               durationS: v.duration_s === null ? null : Number(v.duration_s),
             }
           : null

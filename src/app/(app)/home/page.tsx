@@ -4,11 +4,13 @@ import { PageContainer } from "@/components/PageContainer";
 import { WeekSection } from "@/components/WeekSection";
 import { Wordmark } from "@/components/Wordmark";
 import { getLifterHome, getPublicHome, kg, total } from "@/lib/home-data";
+import { getCurrentSheet } from "@/lib/training";
 
 export default async function LifterHomePage() {
-  const [{ blockName, maxes, previous, week }, publicHome] = await Promise.all([
+  const [{ blockName, maxes, previous, week }, publicHome, sheet] = await Promise.all([
     getLifterHome(),
     getPublicHome(),
+    getCurrentSheet(),
   ]);
   const totalKg = maxes ? total(maxes) : null;
   const gain = totalKg !== null && previous ? totalKg - previous.total : null;
@@ -84,7 +86,7 @@ export default async function LifterHomePage() {
             </p>
           )}
 
-          {week && <WeekSection week={week} title="This week" />}
+          {week && <WeekSection week={week} title="This week" sheet={sheet ?? undefined} />}
         </div>
       </div>
     </PageContainer>

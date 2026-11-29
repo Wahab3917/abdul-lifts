@@ -1,9 +1,11 @@
+import { connection } from "next/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageContainer } from "@/components/PageContainer";
-import { actualLine, setLabel, setLine } from "@/lib/sets";
+import { SheetWarning } from "@/components/SheetWarning";
+import { actualLine, kg, mainLifts, setLabel, setLine, sheetText } from "@/lib/sets";
 import { createClient } from "@/lib/supabase/server";
-import { getWeek } from "@/lib/training";
+import { getWeek, type SetExercise } from "@/lib/training";
 import { signedVideoUrl } from "@/lib/video-urls";
 import { DaySheet, type SheetRow } from "./DaySheet";
 import { DeleteVideo } from "./DeleteVideo";
@@ -13,6 +15,8 @@ type Params = Promise<{ id: string }>;
 
 /** Lift: play a set back slowly, frame by frame, with the day's sheet a tap away. */
 export default async function LiftPage({ params }: { params: Params }) {
+  // Reads the clock (sync times, signed video links), so it renders per request.
+  await connection();
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
@@ -35,6 +39,10 @@ export default async function LiftPage({ params }: { params: Params }) {
   const week = link ? await getWeek(link.days.weeks.sheet_name) : null;
   const day = week?.days.find((d) => d.number === link?.days.number) ?? null;
   const exercise = day?.exercises.find((e) => e.id === link?.id) ?? null;
+  // The other set of the same lift (top set <-> follow-up), to jump between them.
+  const pair = day ? mainLifts(day.exercises).find((l) => l.top?.id === exercise?.id || l.followup?.id === exercise?.id) : null;
+  const other = (pair ? (pair.top?.id === exercise?.id ? pair.followup : pair.top) : null) as SetExercise | null;
+  const plannedRpe = exercise ? (exercise.rpe !== null ? kg(Number(exercise.rpe)) : exercise.rpe_text) : null;
   const dayHref = week && day ? `/training/${encodeURIComponent(week.sheet_name)}/day/${day.number}` : "/training";
 
   const markers: Marker[] = ((video.reviews ?? []) as { markers: Marker[] | null }[])
@@ -63,7 +71,7 @@ export default async function LiftPage({ params }: { params: Params }) {
       sheetKg: e.flagged && e.weight_raw !== null ? Number(e.weight_raw) : null,
       setsReps: `${e.sets ?? "?"}×${e.reps ?? "?"}`,
       rpe: e.rpe !== null ? String(Number(e.rpe)) : e.rpe_text,
-      notes: e.notes,
+      notes: e.notes ? sheetText(e.notes) : null,
       current: e.id === exercise?.id,
     }));
   const block = week
@@ -78,7 +86,11 @@ export default async function LiftPage({ params }: { params: Params }) {
 
       <PageContainer>
         <h1 className="mt-6 text-[22px] font-semibold">{exercise ? setLabel(exercise) : "Video"}</h1>
-        <dl className="mt-3 flex gap-10">
+        <p className="text-muted mt-0.5 text-[15px]">
+          {!video.uploaded_at ? "Still uploading" : video.sent_at ? "Sent to coach" : "Not sent to coach yet"}
+        </p>
+
+        <dl className="mt-5 flex gap-10">
           <div>
             <dd className="font-display text-[30px] leading-none font-bold">{actual ?? "–"}</dd>
             <dt className="text-muted mt-1 text-[15px]">lifted</dt>
@@ -89,14 +101,57 @@ export default async function LiftPage({ params }: { params: Params }) {
               <dt className="text-muted mt-1 text-[15px]">sheet</dt>
             </div>
           )}
+          {plannedRpe && (
+            <div>
+              <dd className="font-display text-[30px] leading-none font-bold">{plannedRpe}</dd>
+              <dt className="text-muted mt-1 text-[15px]">RPE</dt>
+            </div>
+          )}
         </dl>
 
-        {video.lifter_note && <p className="mt-5 text-[17px] leading-relaxed whitespace-pre-line">{video.lifter_note}</p>}
-        <p className="text-muted mt-4 text-[15px]">
-          {!video.uploaded_at ? "Still uploading." : video.sent_at ? "Sent to coach." : "Not sent to coach yet."}
-        </p>
+        {exercise?.flagged && exercise.weight_raw !== null && (
+          <SheetWarning className="mt-6">
+            The sheet says {kg(Number(exercise.weight_raw))} kg here. Showing {kg(Number(exercise.weight_kg))} until your coach fixes it.
+          </SheetWarning>
+        )}
 
-        <div className="border-line mt-6 flex flex-col gap-1 border-t pt-4">
+        {/* Notes sit together in one panel, split by space rather than lines. */}
+        {(exercise?.notes || video.lifter_note) && (
+          <div className="bg-surface mt-6 space-y-4 rounded-2xl p-4">
+            {exercise?.notes && (
+              <div>
+                <p className="text-muted text-[15px]">From the sheet</p>
+                <p className="mt-1 text-[17px] leading-relaxed whitespace-pre-line">{sheetText(exercise.notes)}</p>
+              </div>
+            )}
+            {video.lifter_note && (
+              <div>
+                <p className="text-muted text-[15px]">Your note</p>
+                <p className="mt-1 text-[17px] leading-relaxed whitespace-pre-line">{video.lifter_note}</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {other && (
+          <Link
+            href={other.video ? `/videos/${other.video.id}` : `/upload?set=${other.id}`}
+            className="bg-surface hover:bg-line mt-3 flex min-h-16 items-center justify-between gap-4 rounded-2xl px-4 py-3 transition-colors active:scale-[0.99]"
+          >
+            <span>
+              <span className="text-muted block text-[15px]">{other.role === "top" ? "Top set" : "Follow-up"}</span>
+              <span className="font-display block text-[24px] leading-tight font-bold">{setLine(other)}</span>
+            </span>
+            <span className="text-soft flex items-center gap-1 text-[15px]">
+              {other.video ? "Watch" : "Add video"}
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="m9 6 6 6-6 6" />
+              </svg>
+            </span>
+          </Link>
+        )}
+
+        <div className="mt-8 flex flex-wrap items-center gap-x-8">
           {exercise && (
             <Link
               href={`/upload?set=${exercise.id}`}
@@ -108,7 +163,7 @@ export default async function LiftPage({ params }: { params: Params }) {
           <DeleteVideo videoId={video.id} done={dayHref} />
         </div>
 
-        {day && block && <DaySheet title={`Day ${day.number} sheet`} subtitle={`${block}. Video keeps playing above.`} rows={rows} />}
+        {day && block && <DaySheet title={`Day ${day.number} sheet`} subtitle={`${block}. The video keeps playing.`} rows={rows} />}
       </PageContainer>
     </>
   );

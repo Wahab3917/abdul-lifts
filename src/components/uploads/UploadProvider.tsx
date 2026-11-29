@@ -23,10 +23,18 @@ export type Upload = {
   durationS: number | null;
 };
 
+/** What Abdul typed for a set but hasn't saved yet. Kept as typed (strings). */
+export type Draft = { kg: string; reps: string; rpe: string; note: string };
+
 type Ctx = {
   uploads: Upload[];
   start: (file: File, exerciseId: number, label: string) => void;
   dismiss: (exerciseId: number) => void;
+  /** Unsaved edits per set. They live here, above the screens, so switching sets,
+   *  days or screens never throws them away. */
+  drafts: Record<number, Draft>;
+  setDraft: (exerciseId: number, draft: Draft) => void;
+  clearDrafts: (exerciseIds: number[]) => void;
 };
 
 const UploadContext = createContext<Ctx | null>(null);
@@ -91,6 +99,13 @@ function putWithProgress(url: string, blob: Blob, contentType: string, onProgres
 export function UploadProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [uploads, setUploads] = useState<Upload[]>([]);
+  const [drafts, setDrafts] = useState<Record<number, Draft>>({});
+  const setDraft = useCallback((exerciseId: number, draft: Draft) => {
+    setDrafts((d) => ({ ...d, [exerciseId]: draft }));
+  }, []);
+  const clearDrafts = useCallback((ids: number[]) => {
+    setDrafts((d) => Object.fromEntries(Object.entries(d).filter(([k]) => !ids.includes(Number(k)))));
+  }, []);
   const posters = useRef<string[]>([]);
 
   const update = useCallback((exerciseId: number, patch: Partial<Upload>) => {
@@ -118,7 +133,8 @@ export function UploadProvider({ children }: { children: React.ReactNode }) {
             contentType: prepared.contentType,
           });
           let hasPoster = false;
-          if (prepared.poster) {
+          // The poster is small but it's what the Day screen shows, so try it twice.
+          for (let i = 0; prepared.poster && !hasPoster && i < 2; i++) {
             hasPoster = await fetch(urls.posterUrl, {
               method: "PUT",
               headers: { "content-type": "image/jpeg" },
@@ -160,6 +176,9 @@ export function UploadProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => () => posters.current.forEach((u) => URL.revokeObjectURL(u)), []);
 
-  const value = useMemo(() => ({ uploads, start, dismiss }), [uploads, start, dismiss]);
+  const value = useMemo(
+    () => ({ uploads, start, dismiss, drafts, setDraft, clearDrafts }),
+    [uploads, start, dismiss, drafts, setDraft, clearDrafts],
+  );
   return <UploadContext.Provider value={value}>{children}</UploadContext.Provider>;
 }

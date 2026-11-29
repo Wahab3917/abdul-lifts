@@ -19,7 +19,19 @@ export type Exercise = {
 
 export type MainLift = { top: Exercise | null; followup: Exercise | null };
 
-const kg = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+/**
+ * Sheet notes as the app shows them. Notes typed in capitals ("HIT DEPTH") become
+ * sentence case ("Hit depth"); anything with lower case letters is left as typed.
+ */
+export function sheetText(text: string) {
+  const t = text.trim();
+  if (!/[A-Z]/.test(t) || /[a-z]/.test(t)) return t;
+  const lower = t.toLowerCase();
+  return lower.replace(/[a-z]/, (c) => c.toUpperCase());
+}
+
+/** 65 -> "65", 58.5 -> "58.5". */
+export const kg = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 /**
  * One line for a set: "65 × 2", "58.5 × 5 ×3".
@@ -38,8 +50,9 @@ export function setLine(e: Exercise) {
 }
 
 /** Accessory line: "2 × 8 @ 9". */
-export function accessoryLine(e: Exercise) {
+export function accessoryLine(e: Exercise, { rpe = true }: { rpe?: boolean } = {}) {
   const parts = [`${e.sets ?? "?"} × ${e.reps ?? "?"}`];
+  if (!rpe) return parts[0];
   if (e.rpe !== null) parts.push(`@ ${kg(Number(e.rpe))}`);
   else if (e.rpe_text) parts.push(e.rpe_text);
   return parts.join(" ");

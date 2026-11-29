@@ -1,6 +1,8 @@
+import { connection } from "next/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageContainer } from "@/components/PageContainer";
+import { SheetWarning } from "@/components/SheetWarning";
 import { dayStatus } from "@/lib/home-data";
 import { accessories, mainLifts, setLine } from "@/lib/sets";
 import { timeAgo } from "@/lib/time";
@@ -12,7 +14,7 @@ import {
   getWeekTabs,
   type DayData,
 } from "@/lib/training";
-import { SyncButton } from "../SyncButton";
+import { HeaderSyncButton } from "../SyncButton";
 import { makeCurrent } from "./actions";
 import { SubmitButton } from "./SubmitButton";
 import { WeekSwitcher } from "./WeekSwitcher";
@@ -20,6 +22,8 @@ import { WeekSwitcher } from "./WeekSwitcher";
 const sheetHref = (sheet: string) => `/training/${encodeURIComponent(sheet)}`;
 
 export default async function WeekPage({ params }: { params: Promise<{ sheet: string }> }) {
+  // Reads the clock (sync times, signed video links), so it renders per request.
+  await connection();
   const sheet = decodeURIComponent((await params).sheet);
   const week = await getWeek(sheet);
   if (!week) notFound();
@@ -43,31 +47,16 @@ export default async function WeekPage({ params }: { params: Promise<{ sheet: st
         cycleNumber={week.block.number}
         tabs={tabs}
         cycles={cycles}
+        action={<HeaderSyncButton lastSynced={lastSynced} />}
       >
         {warnings.length > 0 && (
-          <div role="alert" className="mt-6 flex gap-3">
-            <svg
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinejoin="round"
-              className="text-red mt-0.5 shrink-0"
-              aria-hidden="true"
-            >
-              <path d="M12 3 2 20h20L12 3z" />
-              <path d="M12 10v4M12 17v.5" strokeLinecap="round" />
-            </svg>
-            <p className="text-[16px] leading-snug">
-              {warnings.map((w) => (
-                <span key={w.where}>
-                  The sheet has {w.where} at {w.raw} kg. Showing {w.shown} until your coach fixes it.{" "}
-                </span>
-              ))}
-            </p>
-          </div>
+          <SheetWarning className="mt-6">
+            {warnings.map((w) => (
+              <span key={w.where}>
+                The sheet has {w.where} at {w.raw} kg. Showing {w.shown} until your coach fixes it.{" "}
+              </span>
+            ))}
+          </SheetWarning>
         )}
 
         {week.days.map((day) => (
@@ -77,14 +66,11 @@ export default async function WeekPage({ params }: { params: Promise<{ sheet: st
           <p className="text-muted mt-8 text-[15px]">Nothing in this tab yet. Try syncing.</p>
         )}
 
-        <div className="mt-10 space-y-6">
-          {!week.is_current && (
-            <form action={makeCurrent.bind(null, week.sheet_name)}>
-              <SubmitButton pendingText="Making current…">Make this week current</SubmitButton>
-            </form>
-          )}
-          <SyncButton lastSynced={lastSynced} />
-        </div>
+        {!week.is_current && (
+          <form action={makeCurrent.bind(null, week.sheet_name)} className="mt-8">
+            <SubmitButton pendingText="Making current…">Make this week current</SubmitButton>
+          </form>
+        )}
       </WeekSwitcher>
     </PageContainer>
   );
@@ -103,16 +89,23 @@ function DaySummary({ day, sheet }: { day: DayData; sheet: string }) {
   });
 
   return (
-    <section className="border-line border-b py-6">
+    <section className="border-line border-b py-3">
+      {/* The whole block is tappable: the header link stretches over it. */}
+      <div className="hover:bg-surface relative -mx-3 rounded-xl px-3 py-3 transition-[background-color,transform] active:scale-[0.99]">
       <Link
         href={`${sheetHref(sheet)}/day/${day.number}`}
-        className="hover:bg-surface -mx-3 flex min-h-11 items-baseline justify-between gap-4 rounded-xl px-3 py-1 active:scale-[0.99]"
+        className="flex min-h-11 items-center justify-between gap-4 rounded-xl after:absolute after:inset-0 after:rounded-xl"
       >
         <h2 className="text-[22px] font-semibold">
           Day {day.number}
           {day.label && <span className="text-muted ml-2 text-[15px] font-normal">{day.label}</span>}
         </h2>
-        <span className="text-muted text-[15px]">{status}</span>
+        <span className="text-muted flex items-center gap-1 text-[15px]">
+          {status}
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m9 6 6 6-6 6" />
+          </svg>
+        </span>
       </Link>
 
       {lifts.length > 0 && (
@@ -150,6 +143,7 @@ function DaySummary({ day, sheet }: { day: DayData; sheet: string }) {
           {extras.map((e) => e.name.toLowerCase()).join(", ")}
         </p>
       )}
+      </div>
     </section>
   );
 }

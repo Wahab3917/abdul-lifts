@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { PageContainer } from "@/components/PageContainer";
 import { getCurrentSheet, getLastSync } from "@/lib/training";
@@ -6,6 +7,8 @@ import { SyncButton } from "./SyncButton";
 
 /** Opens the current week, or offers a first sync. */
 export default async function TrainingPage() {
+  // Reads the clock (sync times, signed video links), so it renders per request.
+  await connection();
   const sheet = await getCurrentSheet();
   if (sheet) redirect(`/training/${encodeURIComponent(sheet)}`);
 

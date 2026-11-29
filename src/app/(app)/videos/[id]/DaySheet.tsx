@@ -1,5 +1,6 @@
 "use client";
 
+import { ClampedNote } from "@/components/ClampedNote";
 import { useEffect, useRef, useState } from "react";
 
 export type SheetRow = {
@@ -90,32 +91,42 @@ export function DaySheet({ title, subtitle, rows }: { title: string; subtitle: s
         </div>
 
         <div className="mx-auto mt-3 w-full max-w-2xl flex-1 overflow-y-auto overscroll-contain px-5">
-          <div className="text-muted border-line grid grid-cols-[1fr_3.5rem_4.5rem_2rem] gap-2 border-b pb-2 text-[14px]">
+          <div className="text-muted grid grid-cols-[1fr_3rem_4.25rem_1.75rem] gap-x-3 sm:grid-cols-[1fr_3.5rem_4.75rem_2.25rem] sm:gap-x-6 px-4 pb-2 text-[14px]">
             <span>Exercise</span>
             <span className="text-right">kg</span>
             <span className="text-right">Sets×reps</span>
             <span className="text-right">RPE</span>
           </div>
+          {/* Same table as the Day screen's accessories: one panel, alternating rows. The
+              panel is darker than the sheet behind it; the set being watched gets a chalk edge. */}
+          <div className="bg-iron border-line mb-6 overflow-hidden rounded-2xl border">
           {rows.map((r) => (
             <div
               key={r.id}
               aria-current={r.current ? "true" : undefined}
-              className={`border-line -mx-5 border-b px-5 py-3 ${r.current ? "bg-line/60" : ""}`}
+              className={`even:bg-line/45 px-4 py-3.5 ${r.current ? "shadow-[inset_3px_0_0_var(--color-chalk)]" : ""}`}
             >
-              <div className="grid grid-cols-[1fr_3.5rem_4.5rem_2rem] items-baseline gap-2">
-                <span className="text-[17px] font-semibold">{r.name}</span>
+              <div className="grid grid-cols-[1fr_3rem_4.25rem_1.75rem] items-baseline gap-x-3 sm:grid-cols-[1fr_3.5rem_4.75rem_2.25rem] sm:gap-x-6">
+                {/* Notes stay in the name column so they never run under the numbers. */}
+                <div className="min-w-0">
+                  <p className="text-[17px] leading-snug font-semibold">
+                    {r.name}
+                    {r.current && <span className="text-muted ml-2 text-[14px] font-normal">this video</span>}
+                  </p>
+                  {r.notes && <ClampedNote text={r.notes} className="mt-0.5" />}
+                  {r.sheetKg !== null && r.kg !== null && (
+                    <p className="text-red mt-1 text-[15px]">
+                      Sheet says {kg(r.sheetKg)}. Showing {kg(r.kg)}.
+                    </p>
+                  )}
+                </div>
                 <span className="font-display text-right text-[20px] font-bold">{r.kg !== null ? kg(r.kg) : ""}</span>
                 <span className="font-display text-right text-[20px] font-bold">{r.setsReps}</span>
-                <span className="text-muted text-right text-[15px]">{r.rpe ?? ""}</span>
+                <span className="font-display text-muted text-right text-[20px] font-bold">{r.rpe ?? ""}</span>
               </div>
-              {r.notes && <p className="text-muted mt-1 text-[15px] leading-snug">{r.notes}</p>}
-              {r.sheetKg !== null && r.kg !== null && (
-                <p className="text-red mt-1 text-[15px]">
-                  Sheet says {kg(r.sheetKg)}. Showing {kg(r.kg)}.
-                </p>
-              )}
             </div>
           ))}
+          </div>
         </div>
       </section>
     </>

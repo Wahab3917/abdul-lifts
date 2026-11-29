@@ -3,11 +3,12 @@ import { createClient } from "@/lib/supabase/server";
 import type { Exercise } from "@/lib/sets";
 
 const VIDEO_FIELDS =
-  "id, poster_key, duration_s, uploaded_at, sent_at, actual_kg, actual_reps, actual_rpe, lifter_note, created_at";
+  "id, r2_key, poster_key, duration_s, uploaded_at, sent_at, actual_kg, actual_reps, actual_rpe, lifter_note, created_at";
 
 /** A finished video for a set. */
 export type VideoSummary = {
   id: string;
+  r2_key: string;
   poster_key: string | null;
   duration_s: number | null;
   uploaded_at: string | null;

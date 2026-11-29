@@ -14,6 +14,8 @@ type Props = {
   cycleNumber: number;
   tabs: WeekTab[];
   cycles: Cycle[];
+  /** Shown at the right of the title (the Sync button). */
+  action?: React.ReactNode;
   /** Everything under the tabs: warnings, days, buttons. Replaced by a skeleton while switching. */
   children: React.ReactNode;
 };
@@ -23,7 +25,7 @@ type Props = {
  * and shows a skeleton of the days until the new week arrives (the page is dynamic,
  * so without this the old week just sits there while it loads).
  */
-export function WeekSwitcher({ sheet, cycleNumber, tabs, cycles, children }: Props) {
+export function WeekSwitcher({ sheet, cycleNumber, tabs, cycles, action, children }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [target, setTarget] = useState<string | null>(null);
@@ -48,11 +50,16 @@ export function WeekSwitcher({ sheet, cycleNumber, tabs, cycles, children }: Pro
 
   return (
     <>
-      <p className="text-muted mt-6 text-[17px]">
-        {isDeload ? `After Cycle ${cycleNumber}` : `Cycle ${cycleNumber}`}
-        {tab?.is_current && ", this week"}
-      </p>
-      <h1 className="font-display text-[64px] leading-[0.95] font-extrabold uppercase">{title}</h1>
+      <div className="mt-6 flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-muted text-[17px]">
+            {isDeload ? `After Cycle ${cycleNumber}` : `Cycle ${cycleNumber}`}
+            {tab?.is_current && ", this week"}
+          </p>
+          <h1 className="font-display text-[64px] leading-[0.95] font-extrabold uppercase">{title}</h1>
+        </div>
+        {action && <div className="shrink-0">{action}</div>}
+      </div>
 
       <nav aria-label="Weeks" className="border-line mt-6 flex gap-5 overflow-x-auto border-b">
         {tabs.map((t) => {
@@ -64,8 +71,15 @@ export function WeekSwitcher({ sheet, cycleNumber, tabs, cycles, children }: Pro
               onClick={(e) => go(e, t.sheet_name)}
               aria-current={selected ? "page" : undefined}
               className={`font-display -mb-px flex min-h-11 shrink-0 items-center border-b-2 text-[22px] font-bold active:opacity-70 ${
-                selected ? "border-chalk text-chalk" : "text-muted hover:text-soft border-transparent"
+                selected
+                  ? t.is_current
+                    ? "border-red text-red"
+                    : "border-chalk text-chalk"
+                  : t.is_current
+                    ? "text-red/70 hover:text-red border-transparent"
+                    : "text-muted hover:text-soft border-transparent"
               }`}
+              aria-label={t.is_current ? `${t.label}, this week` : undefined}
             >
               {t.label}
             </Link>
@@ -76,7 +90,7 @@ export function WeekSwitcher({ sheet, cycleNumber, tabs, cycles, children }: Pro
       {loading ? <WeekSkeleton /> : children}
 
       {cycles.length > 1 && (
-        <nav aria-label="Cycles" className="border-line mt-8 flex flex-wrap gap-x-6 border-t pt-4">
+        <nav aria-label="Cycles" className="mt-6 flex flex-wrap gap-x-6">
           {cycles.map((c) => {
             if (!c.firstSheet) return null;
             const first = c.firstSheet;

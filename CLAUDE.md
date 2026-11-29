@@ -67,7 +67,7 @@ Known facts: Peak 1 bests are squat 85, bench 80, deadlift 100 (total 265). Body
 - Upload straight to R2 with a presigned PUT URL from a Next.js route handler. Uploads must keep going if the screen changes.
 - Make files faststart (metadata at the front) and generate a poster image so playback starts instantly.
 - Serve through the Worker with HTTP Range support. Only signed-in users can get video URLs.
-- Player needs: 0.25× / 0.5× / 1× speed, frame step, timestamp markers from coach reviews.
+- Player needs: 0.5× / 1× / 1.5× / 2× speed, 10-second back and forward, full screen, timestamp markers from coach reviews. (Frame stepping was dropped at Abdul's request.)
 - How it's built: `/api/uploads` creates the `videos` row, `/api/uploads/[id]/urls` presigns PUTs (aws4fetch), the phone compresses with mediabunny (`src/lib/compress.ts`) and uploads from `UploadProvider` in the `(app)` layout, then `/api/uploads/[id]/complete` sets `uploaded_at`. The coach only sees videos that are sent and uploaded. One video per set: a finished upload replaces the older one and its review.
 - Keys: `videos/<id>` and `posters/<id>` (no extension; content type is in R2 metadata). Playback links are signed per request (`src/lib/video-urls.ts`, HMAC with `VIDEO_URL_SECRET`) and checked by the Worker in `worker/` (deploy with `pnpm dlx wrangler deploy` from that folder).
 

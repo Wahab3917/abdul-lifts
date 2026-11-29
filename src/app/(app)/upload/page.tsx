@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import Link from "next/link";
 import { PageContainer } from "@/components/PageContainer";
 import { loadableKg, mainLifts, setLabel, setLine, sheetWeight } from "@/lib/sets";
@@ -9,6 +10,8 @@ type SearchParams = Promise<{ set?: string }>;
 
 /** Upload: pick a set from this week, choose a video, add what was lifted, send to coach. */
 export default async function UploadPage({ searchParams }: { searchParams: SearchParams }) {
+  // Reads the clock (sync times, signed video links), so it renders per request.
+  await connection();
   const { set } = await searchParams;
   const sheet = await getCurrentSheet();
   const week = sheet ? await getWeek(sheet) : null;
@@ -34,6 +37,7 @@ export default async function UploadPage({ searchParams }: { searchParams: Searc
               sent: !!e.video.sent_at,
               durationS: e.video.duration_s === null ? null : Number(e.video.duration_s),
               posterUrl: e.video.poster_key ? signedVideoUrl(e.video.poster_key) : null,
+              videoUrl: e.video.poster_key ? null : signedVideoUrl(e.video.r2_key),
               actualKg: e.video.actual_kg === null ? null : Number(e.video.actual_kg),
               actualReps: e.video.actual_reps,
               actualRpe: e.video.actual_rpe === null ? null : Number(e.video.actual_rpe),

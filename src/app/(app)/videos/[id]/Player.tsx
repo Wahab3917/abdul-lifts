@@ -6,9 +6,9 @@ import { clock } from "@/lib/time";
 
 export type Marker = { t: number; text: string };
 
-const SPEEDS = [1, 0.5, 0.25] as const;
-/** Uploads are encoded at 30 fps, so one frame is 1/30 s. */
-const FRAME = 1 / 30;
+/** Tapping the speed button goes 1× -> 1.5× -> 2× -> 0.5× -> 1×. */
+const SPEEDS = [1, 1.5, 2, 0.5] as const;
+const SKIP_S = 10;
 
 type Props = {
   src: string | null;
@@ -19,7 +19,7 @@ type Props = {
   backHref: string;
 };
 
-/** Video with slow motion (0.25×, 0.5×, 1×), frame stepping and coach markers. Stays on screen while scrolling. */
+/** Video with 0.5×–2× speed, 10-second skips, full screen and coach markers. Scrolls with the page. */
 export function Player({ src, poster, durationS, markers, backHref }: Props) {
   const video = useRef<HTMLVideoElement>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -68,12 +68,29 @@ export function Player({ src, poster, durationS, markers, backHref }: Props) {
     else v.pause();
   }, []);
 
-  const step = useCallback((frames: number) => {
+  const skip = useCallback((seconds: number) => {
     const v = video.current;
     if (!v) return;
-    v.pause();
     const end = Number.isFinite(v.duration) ? v.duration : Infinity;
-    v.currentTime = Math.min(end, Math.max(0, v.currentTime + frames * FRAME));
+    v.currentTime = Math.min(end, Math.max(0, v.currentTime + seconds));
+    setTime(v.currentTime);
+  }, []);
+
+  // Full screen: the standard API on desktop and Android, the video's own on iPhone.
+  const fullscreen = () => {
+    const v = video.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null;
+    if (!v) return;
+    if (v.requestFullscreen) {
+      v.controls = true; // the browser's controls while full screen; ours come back after
+      void v.requestFullscreen().catch(() => (v.controls = false));
+    } else v.webkitEnterFullscreen?.();
+  };
+  useEffect(() => {
+    const onChange = () => {
+      if (!document.fullscreenElement && video.current) video.current.controls = false;
+    };
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
 
   const cycleSpeed = () => {
@@ -91,32 +108,44 @@ export function Player({ src, poster, durationS, markers, backHref }: Props) {
     setTime(v.currentTime);
   };
 
-  // Keyboard: space plays, , and . step a frame, as in most video tools.
+  // Keyboard: space plays, arrows skip 10 seconds, f goes full screen.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === " ") {
         e.preventDefault();
         toggle();
-      } else if (e.key === "," || e.key === "ArrowLeft") step(-1);
-      else if (e.key === "." || e.key === "ArrowRight") step(1);
+      } else if (e.key === "ArrowLeft") skip(-SKIP_S);
+      else if (e.key === "ArrowRight") skip(SKIP_S);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [toggle, step]);
+  }, [toggle, skip]);
 
   const pct = duration ? (time / duration) * 100 : 0;
   const iconBtn =
     "text-soft hover:text-chalk flex size-11 items-center justify-center rounded-full active:scale-95";
 
   return (
-    <div className="bg-iron pt-safe sticky top-0 z-20">
+    <div className="bg-iron pt-[env(safe-area-inset-top)]">
       <div className="relative mx-auto max-w-2xl">
         <Link href={backHref} aria-label="Back to the day" className={`${iconBtn} absolute top-2 left-2 z-10 bg-iron/60`}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <path d="m15 5-7 7 7 7" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </Link>
+        {src && (
+          <button
+            type="button"
+            onClick={fullscreen}
+            aria-label="Full screen"
+            className={`${iconBtn} absolute top-2 right-2 z-10 bg-iron/60`}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
+            </svg>
+          </button>
+        )}
         {src ? (
           <video
             ref={video}
@@ -167,10 +196,8 @@ export function Player({ src, poster, durationS, markers, backHref }: Props) {
           </div>
 
           <div className="flex items-center gap-1">
-            <button type="button" onClick={() => step(-1)} aria-label="Back one frame" className={iconBtn}>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
-                <path d="M6 5v14M18 5 9 12l9 7z" />
-              </svg>
+            <button type="button" onClick={() => skip(-SKIP_S)} aria-label="Back 10 seconds" className={iconBtn}>
+              <SkipIcon back />
             </button>
             <button type="button" onClick={toggle} aria-label={playing ? "Pause" : "Play"} className={`${iconBtn} text-chalk`}>
               {playing ? (
@@ -184,10 +211,8 @@ export function Player({ src, poster, durationS, markers, backHref }: Props) {
                 </svg>
               )}
             </button>
-            <button type="button" onClick={() => step(1)} aria-label="Forward one frame" className={iconBtn}>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
-                <path d="M18 5v14M6 5l9 7-9 7z" />
-              </svg>
+            <button type="button" onClick={() => skip(SKIP_S)} aria-label="Forward 10 seconds" className={iconBtn}>
+              <SkipIcon />
             </button>
             <span className="text-muted ml-2 text-[15px] tabular-nums">
               {clock(time)} / {clock(duration)}
@@ -204,5 +229,20 @@ export function Player({ src, poster, durationS, markers, backHref }: Props) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Circular arrow with "10" inside, turning left for back and right for forward. */
+function SkipIcon({ back = false }: { back?: boolean }) {
+  return (
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <g transform={back ? undefined : "matrix(-1 0 0 1 24 0)"} stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" />
+        <path d="M4.5 3.5v3.7h3.7" />
+      </g>
+      <text x="12" y="15.4" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="currentColor" fontFamily="var(--font-inter)">
+        10
+      </text>
+    </svg>
   );
 }

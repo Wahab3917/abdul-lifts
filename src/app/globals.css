@@ -168,6 +168,35 @@ body {
   }
 }
 
+/* Top loading bar between screens (NavProgress.tsx). Grows quickly then slows while
+   waiting; when the page arrives it jumps to full width and fades. */
+.nav-progress {
+  position: fixed;
+  /* Below the notch / status bar when the app runs from the home screen. */
+  inset: env(safe-area-inset-top, 0px) 0 auto 0;
+  z-index: 60;
+  height: 2px;
+  background: var(--color-chalk);
+  transform-origin: left;
+  transform: scaleX(1);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 250ms ease 120ms;
+}
+.nav-progress[data-on] {
+  opacity: 1;
+  transition: none;
+  animation: nav-progress-grow 8s cubic-bezier(0.1, 0.8, 0.2, 1) forwards;
+}
+@keyframes nav-progress-grow {
+  from {
+    transform: scaleX(0.04);
+  }
+  to {
+    transform: scaleX(0.92);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .preloader {
     display: none;

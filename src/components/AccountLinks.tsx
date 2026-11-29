@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { logOut } from "@/app/actions/auth";
+import { LogOutButton } from "./LogOutButton";
 
 const linkStyle = "text-soft hover:text-chalk active:opacity-70 flex min-h-11 items-center text-[17px] underline underline-offset-4";
 
@@ -11,9 +12,7 @@ export function AccountLinks() {
         Change password
       </Link>
       <form action={logOut}>
-        <button type="submit" className={linkStyle}>
-          Log out
-        </button>
+        <LogOutButton className={linkStyle} />
       </form>
     </div>
   );
