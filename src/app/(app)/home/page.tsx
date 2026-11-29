@@ -3,10 +3,13 @@ import { LifterIllustration } from "@/components/LifterIllustration";
 import { PageContainer } from "@/components/PageContainer";
 import { WeekSection } from "@/components/WeekSection";
 import { Wordmark } from "@/components/Wordmark";
-import { getLifterHome, kg, total } from "@/lib/home-data";
+import { getLifterHome, getPublicHome, kg, total } from "@/lib/home-data";
 
 export default async function LifterHomePage() {
-  const { blockName, maxes, previous, week } = await getLifterHome();
+  const [{ blockName, maxes, previous, week }, publicHome] = await Promise.all([
+    getLifterHome(),
+    getPublicHome(),
+  ]);
   const totalKg = maxes ? total(maxes) : null;
   const gain = totalKg !== null && previous ? totalKg - previous.total : null;
 
@@ -38,7 +41,7 @@ export default async function LifterHomePage() {
       </header>
 
       <div className="lg:mt-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-16">
-        <LifterIllustration className="mt-8 lg:sticky lg:top-8" />
+        <LifterIllustration className="mt-8 lg:sticky lg:top-8" deadliftKg={publicHome?.peak?.deadlift} />
 
         <div>
           {maxes && totalKg !== null ? (

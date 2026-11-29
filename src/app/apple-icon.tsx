@@ -7,11 +7,13 @@ export const contentType = "image/png";
 // Coordinates are icon.svg's 64-unit grid scaled by 180 / 64.
 const s = 180 / 64;
 const bars = [
-  { x: 6, y: 30, w: 52, h: 4, r: 2, c: "#EDEAE3" },
-  { x: 14, y: 16, w: 7, h: 32, r: 2, c: "#EDEAE3" },
-  { x: 43, y: 16, w: 7, h: 32, r: 2, c: "#EDEAE3" },
-  { x: 8, y: 22, w: 5, h: 20, r: 1.5, c: "#8E8B86" },
-  { x: 51, y: 22, w: 5, h: 20, r: 1.5, c: "#8E8B86" },
+  { x: 5, y: 30.5, w: 54, h: 3, r: 1.5, c: "#EDEAE3" },
+  { x: 22, y: 27.5, w: 3, h: 9, r: 1, c: "#5A5A5A" },
+  { x: 39, y: 27.5, w: 3, h: 9, r: 1, c: "#5A5A5A" },
+  { x: 15, y: 15, w: 6, h: 34, r: 1.5, c: "#EDEAE3" },
+  { x: 43, y: 15, w: 6, h: 34, r: 1.5, c: "#EDEAE3" },
+  { x: 10, y: 21, w: 4, h: 22, r: 1.25, c: "#8E8B86" },
+  { x: 50, y: 21, w: 4, h: 22, r: 1.25, c: "#8E8B86" },
 ];
 
 export default function AppleIcon() {

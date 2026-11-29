@@ -15,15 +15,11 @@ export default function LoginPage() {
           <br />
           Lifts
         </h1>
-        <p className="text-muted mt-4 text-[17px]">Training videos and coach reviews.</p>
+        <p className="text-muted mt-6 text-[17px]">Training videos and coach reviews.</p>
 
         <Suspense>
           <LoginForm />
         </Suspense>
-
-        <p className="text-muted mt-12 text-center text-[15px]">
-          Coaches join by invite from Abdul.
-        </p>
       </div>
     </main>
   );

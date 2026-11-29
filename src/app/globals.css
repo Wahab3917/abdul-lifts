@@ -80,48 +80,85 @@ body {
   }
 }
 
-/* Preloader on the public home page: the bar draws, plates load, name rises,
-   then it fades out. Hidden on repeat visits (see Preloader.tsx). */
+/* Preloader on the public home page: the empty bar fades in, plates slide on
+   from the ends (big, then small), collars clip on, then it fades out.
+   Hidden on repeat visits (see Preloader.tsx). */
 .preloader {
-  animation: preloader-out 350ms ease-in 1550ms forwards;
+  animation: preloader-out 350ms ease-in 1950ms forwards;
 }
 .preloaded .preloader {
   display: none;
 }
 .preloader-bar {
-  stroke-dasharray: 200;
-  stroke-dashoffset: 200;
-  animation: preloader-draw 350ms ease-out forwards;
+  animation: preloader-fade 350ms ease-out both;
 }
-.preloader-plate {
+/* Plates slow down and stop exactly at their spot, then knock back outward a
+   hair, never inward into the plate already on. Full shorthand on each rule:
+   the CSS compiler turns a shorthand without a name into "none". */
+.preloader-plate-l {
+  animation: preloader-slide-l 550ms linear both;
+}
+.preloader-plate-r {
+  animation: preloader-slide-r 550ms linear both;
+}
+.preloader-collar {
   transform-box: fill-box;
   transform-origin: center;
-  transform: scaleY(0);
-  animation: preloader-plate 220ms cubic-bezier(0.3, 1.4, 0.6, 1) forwards;
-}
-.preloader-name {
-  opacity: 0;
-  animation: preloader-rise 300ms ease-out 850ms forwards;
+  animation: preloader-clip 150ms ease-out 1300ms both;
 }
 
-@keyframes preloader-draw {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-@keyframes preloader-plate {
-  to {
-    transform: scaleY(1);
-  }
-}
-@keyframes preloader-rise {
+@keyframes preloader-fade {
   from {
     opacity: 0;
-    transform: translateY(6px);
+  }
+}
+@keyframes preloader-slide-l {
+  from {
+    transform: translateX(-70px);
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.35, 1);
+  }
+  30% {
+    opacity: 1;
+  }
+  78% {
+    transform: translateX(0);
+    animation-timing-function: ease-out;
+  }
+  89% {
+    transform: translateX(-1.5px);
+    animation-timing-function: ease-in;
   }
   to {
+    transform: translateX(0);
     opacity: 1;
-    transform: none;
+  }
+}
+@keyframes preloader-slide-r {
+  from {
+    transform: translateX(70px);
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.35, 1);
+  }
+  30% {
+    opacity: 1;
+  }
+  78% {
+    transform: translateX(0);
+    animation-timing-function: ease-out;
+  }
+  89% {
+    transform: translateX(1.5px);
+    animation-timing-function: ease-in;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+@keyframes preloader-clip {
+  from {
+    transform: scaleY(0);
   }
 }
 @keyframes preloader-out {

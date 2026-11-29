@@ -54,6 +54,9 @@ export function LoginForm() {
           {pending ? "Logging in…" : "Log in"}
         </Button>
         <FormMessage>{state?.error}</FormMessage>
+        {tab === "coach" && (
+          <p className="text-muted mt-8 text-center text-[15px]">Coaches join by invite from Abdul.</p>
+        )}
       </form>
     </>
   );

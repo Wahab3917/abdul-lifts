@@ -43,7 +43,7 @@ export default async function PublicHome() {
       </header>
 
       <div className="lg:mt-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-16">
-        <LifterIllustration className="mt-8 lg:sticky lg:top-8" />
+        <LifterIllustration className="mt-8 lg:sticky lg:top-8" deadliftKg={peak?.deadlift} />
 
         <div>
           {peak ? (

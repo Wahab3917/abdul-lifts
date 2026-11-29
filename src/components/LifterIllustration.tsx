@@ -3,6 +3,9 @@
  * the exported SVG with shapes and colours unchanged. The only change is that
  * "ABDUL" behind him uses surface grey to match the design (the export lost its
  * transparency) and uses the site's Barlow Condensed font.
+ *
+ * The bar is loaded with his deadlift best: a 20 kg bar plus plates per side,
+ * biggest first from the collar out (20, 15, 10, 5, 2.5, 1.25 kg).
  */
 
 const CHALK = "#EDEAE3";
@@ -17,7 +20,46 @@ const BUCKLE = "#0A0A0A";
 const JAW = "#CFCBC3";
 const NECK = "#B5B1A9";
 
-export function LifterIllustration({ className = "" }: { className?: string }) {
+// Plate sizes in the artwork. Told apart by size, never colour.
+const PLATES = [
+  { kg: 20, w: 20, h: 148, fill: CHALK },
+  { kg: 15, w: 16, h: 124, fill: CHALK },
+  { kg: 10, w: 13, h: 100, fill: MUTED },
+  { kg: 5, w: 9, h: 70, fill: MUTED },
+  { kg: 2.5, w: 6, h: 48, fill: COLLAR },
+  { kg: 1.25, w: 4, h: 36, fill: COLLAR },
+];
+const BAR_KG = 20;
+const GAP = 2;
+const COLLAR_EDGE = 66; // left collar's outer edge; plates go out from here
+const SLEEVE_END = 4; // furthest out a plate may reach
+const BAR_Y = 200.5; // centre line of the bar
+
+/** Plates for one side, biggest first, scaled down if they'd run off the sleeve. */
+export function platesPerSide(totalKg: number | null | undefined) {
+  let side = totalKg && totalKg > BAR_KG ? (totalKg - BAR_KG) / 2 : 0;
+  const picked: (typeof PLATES)[number][] = [];
+  for (const p of PLATES) {
+    while (side >= p.kg - 1e-9 && picked.length < 12) {
+      picked.push(p);
+      side -= p.kg;
+    }
+  }
+  const width = picked.reduce((sum, p) => sum + p.w + GAP, 0);
+  const scale = Math.min(1, (COLLAR_EDGE - SLEEVE_END) / Math.max(width, 1));
+  let x = COLLAR_EDGE;
+  return picked.map((p) => {
+    x -= (p.w + GAP) * scale; // each plate sits GAP outside the previous one
+    return { x: x + GAP * scale, w: p.w * scale, h: p.h, fill: p.fill };
+  });
+}
+
+type Props = { className?: string; /** Deadlift best in kg; the bar is loaded with it. */ deadliftKg?: number | null };
+
+export function LifterIllustration({ className = "", deadliftKg = null }: Props) {
+  const plates = platesPerSide(deadliftKg);
+  const outer = plates.length ? plates[plates.length - 1].x : COLLAR_EDGE;
+  const barStart = Math.max(0, Math.min(18, outer - 6));
   return (
     <svg
       viewBox="0 0 350 330"
@@ -25,7 +67,7 @@ export function LifterIllustration({ className = "" }: { className?: string }) {
       aria-labelledby="lifter-title"
       className={`block h-auto w-full ${className}`}
     >
-      <title id="lifter-title">Abdul standing behind a loaded barbell</title>
+      <title id="lifter-title">{deadliftKg ? `Abdul standing behind a ${deadliftKg} kg barbell` : "Abdul standing behind a barbell"}</title>
 
       {/* name behind */}
       <text
@@ -45,13 +87,15 @@ export function LifterIllustration({ className = "" }: { className?: string }) {
       {/* floor */}
       <rect x="0" y="312" width="350" height="3" fill={LINE} />
 
-      {/* plates */}
-      <rect x="30" y="128" width="20" height="148" rx="4" fill={CHALK} />
-      <rect x="52" y="142" width="14" height="120" rx="3" fill={MUTED} />
+      {/* collars and plates, mirrored on the right */}
       <rect x="68" y="189" width="8" height="24" rx="2" fill={COLLAR} />
-      <rect x="300" y="128" width="20" height="148" rx="4" fill={CHALK} />
-      <rect x="284" y="142" width="14" height="120" rx="3" fill={MUTED} />
       <rect x="274" y="189" width="8" height="24" rx="2" fill={COLLAR} />
+      {plates.map((p, i) => (
+        <g key={i}>
+          <rect x={p.x} y={BAR_Y - p.h / 2} width={p.w} height={p.h} rx={Math.min(4, p.w / 3)} fill={p.fill} />
+          <rect x={350 - p.x - p.w} y={BAR_Y - p.h / 2} width={p.w} height={p.h} rx={Math.min(4, p.w / 3)} fill={p.fill} />
+        </g>
+      ))}
 
       {/* legs */}
       <path d="M160 206 L158 262 M190 206 L192 262" stroke={CHALK} strokeWidth="25" fill="none" />
@@ -111,15 +155,9 @@ export function LifterIllustration({ className = "" }: { className?: string }) {
       <rect x="171" y="175" width="8" height="2" fill={CHALK} />
 
       {/* bar and grip */}
-      <rect x="18" y="197" width="314" height="7" rx="3" fill={CHALK} />
+      <rect x={barStart} y="197" width={350 - 2 * barStart} height="7" rx="3" fill={CHALK} />
       <circle cx="124" cy="201" r="9" fill={CHALK} />
       <circle cx="226" cy="201" r="9" fill={CHALK} />
-
-      {/* chalk dust */}
-      <circle cx="110" cy="190" r="2.5" fill={CHALK} opacity="0.4" />
-      <circle cx="104" cy="206" r="1.8" fill={CHALK} opacity="0.3" />
-      <circle cx="242" cy="188" r="2.2" fill={CHALK} opacity="0.4" />
-      <circle cx="247" cy="210" r="1.6" fill={CHALK} opacity="0.3" />
 
       {/* head */}
       <ellipse cx="158.5" cy="57" rx="3" ry="5.5" fill={CHALK} />

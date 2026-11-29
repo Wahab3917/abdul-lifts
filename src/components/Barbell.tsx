@@ -1,14 +1,19 @@
-/** Loaded bar across the full width, from design/Sign in.png. Same parts as the lifter art. */
+/**
+ * The site's barbell (login page): same loading as the favicon and preloader,
+ * a sleeve stop, a big chalk plate, then a smaller grey one, each side.
+ * Fixed on purpose; only the home illustration shows a real weight.
+ */
 const CHALK = "#EDEAE3";
-const MUTED = "#9C9A95";
+const PLATE = "#8E8B86";
 const COLLAR = "#5A5A5A";
 
 function Plates() {
   return (
     <>
-      <rect x="22" y="0" width="22" height="120" rx="4" fill={CHALK} />
-      <rect x="47" y="14" width="16" height="92" rx="3" fill={MUTED} />
-      <rect x="66" y="48" width="9" height="24" rx="2" fill={COLLAR} />
+      {/* Sleeve stop on the bar, just inside the plates, as in the home illustration. */}
+      <rect x="65" y="48" width="8" height="24" rx="2" fill={COLLAR} />
+      <rect x="40" y="0" width="22" height="120" rx="4" fill={CHALK} />
+      <rect x="21" y="22" width="16" height="76" rx="3" fill={PLATE} />
     </>
   );
 }
