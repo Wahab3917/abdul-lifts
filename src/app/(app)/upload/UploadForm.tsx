@@ -13,7 +13,7 @@ import {
 } from "@/components/uploads/UploadProvider";
 import { VideoThumb } from "@/components/VideoThumb";
 import { clock } from "@/lib/time";
-import { saveDay, type DetailsState } from "./actions";
+import { saveSet, type DetailsState } from "./actions";
 
 export type UploadSlot = {
   exerciseId: number;
@@ -31,6 +31,8 @@ export type UploadSlot = {
     posterUrl: string | null;
     /** Set when there's no poster, so the thumbnail can show a frame of the video. */
     videoUrl: string | null;
+    /** Signed link to play the saved video. */
+    playUrl: string | null;
     actualKg: number | null;
     actualReps: number | null;
     actualRpe: number | null;
@@ -61,13 +63,6 @@ function videoIdOf(slot: UploadSlot, upload: Upload | null) {
   return (upload?.stage !== "failed" ? upload?.videoId : null) ?? slot.video?.id ?? null;
 }
 
-/** "60 × 4 ×3 @ 8" from what was typed; null when there's no weight or reps yet. */
-function typedLine(d: Draft, sets: number | null) {
-  if (!d.kg && !d.reps) return null;
-  const setsPart = sets && sets > 1 ? ` ×${sets}` : "";
-  return `${d.kg || "?"} × ${d.reps || "?"}${setsPart}${d.rpe ? ` @ ${d.rpe}` : ""}`;
-}
-
 /** First set without a video, starting from the requested one if given. */
 function initialPick(days: UploadDay[], set: number | null) {
   for (const [i, d] of days.entries()) {
@@ -83,14 +78,13 @@ function initialPick(days: UploadDay[], set: number | null) {
 }
 
 /**
- * Upload: pick a day and a set, film or replace its video, fill in what was lifted.
- * Typed values are drafts kept above the screen (UploadProvider), so moving between
- * sets, days or screens keeps them. One button saves the whole day and sends every
- * filmed set to the coach.
+ * Upload: pick a day and a set, film or replace its video, fill in what was lifted, send.
+ * Typed values are drafts kept above the screen (UploadProvider), so moving between sets,
+ * days or screens keeps them. Each set is sent on its own, once its upload has finished.
  */
 export function UploadForm({ days, initialSet }: { days: UploadDay[]; initialSet: number | null }) {
   const router = useRouter();
-  const { uploads, drafts, setDraft, clearDrafts } = useUploads();
+  const { uploads, drafts, setDraft } = useUploads();
   const first = initialPick(days, initialSet);
   const [dayIndex, setDayIndex] = useState(first.day);
   const [setId, setSetId] = useState<number | null>(first.set);
@@ -104,12 +98,15 @@ export function UploadForm({ days, initialSet }: { days: UploadDay[]; initialSet
   const isDirty = (s: UploadSlot) =>
     !!drafts[s.exerciseId] && !same(drafts[s.exerciseId], savedValues(s, uploadOf(s)));
 
-  // Every set of this day that has a video: these are what the button saves and sends.
-  const filmed = (day?.slots ?? [])
-    .map((s) => ({ s, videoId: videoIdOf(s, uploadOf(s)) }))
-    .filter((x): x is { s: UploadSlot; videoId: string } => x.videoId !== null);
-  const toSend = filmed.filter(({ s, videoId }) => !(s.video?.sent && s.video.id === videoId));
-  const changed = filmed.filter(({ s }) => isDirty(s));
+  // The chosen set: can it be sent or saved yet?
+  const upload = slot ? uploadOf(slot) : null;
+  const videoId = slot ? videoIdOf(slot, upload) : null;
+  const uploading = isActive(upload);
+  // A finished upload is "the" video only once the page has the new row (after refresh).
+  const savedIsCurrent = !!slot?.video && (!upload || upload.videoId === slot.video.id);
+  const sent = savedIsCurrent && !!slot?.video?.sent;
+  const ready = !!videoId && !uploading && (upload?.stage !== "done" || savedIsCurrent);
+  const dirty = slot ? isDirty(slot) : false;
 
   const pickDay = (i: number) => {
     setDayIndex(i);
@@ -119,27 +116,33 @@ export function UploadForm({ days, initialSet }: { days: UploadDay[]; initialSet
   };
 
   const submit = () => {
+    if (!slot || !videoId) return;
     setState(null);
     startTransition(async () => {
-      const result = await saveDay(filmed.map(({ s, videoId }) => ({ videoId, label: s.label, ...valuesOf(s) })));
+      const result = await saveSet({ videoId, ...valuesOf(slot) });
       setState(result);
-      if (result?.ok) {
-        clearDrafts(filmed.map(({ s }) => s.exerciseId));
-        router.refresh();
-      }
+      // The draft stays: once the page has the saved values it matches them and
+      // stops counting as a change, without the inputs flicking back meanwhile.
+      if (result?.ok) router.refresh();
     });
   };
 
-  const label =
-    toSend.length > 0
-      ? toSend.length === 1
-        ? "Send 1 set to coach"
-        : `Send ${toSend.length} sets to coach`
-      : changed.length > 0
-        ? "Save changes"
-        : filmed.length > 0
-          ? "All sent"
-          : "Send to coach";
+  const label = !videoId
+    ? "Send to coach"
+    : uploading
+      ? "Uploading…"
+      : sent
+        ? dirty
+          ? "Save changes"
+          : "Sent to coach"
+        : "Send to coach";
+  const hint = !videoId
+    ? "Choose a video first."
+    : uploading
+      ? "You can send it once the upload finishes."
+      : !ready
+        ? "Finishing…"
+        : null;
 
   return (
     <div className="pb-36">
@@ -162,23 +165,18 @@ export function UploadForm({ days, initialSet }: { days: UploadDay[]; initialSet
 
       <fieldset className="mt-1">
         <legend className="sr-only">Set</legend>
-        {day?.slots.map((s) => {
-          const hasVideo = videoIdOf(s, uploadOf(s)) !== null;
-          return (
-            <SetRow
-              key={s.exerciseId}
-              slot={s}
-              // Once filmed, the row shows what was lifted (typed or saved), not the plan.
-              line={(hasVideo && typedLine(valuesOf(s), s.sets)) || s.line}
-              dirty={isDirty(s)}
-              checked={s.exerciseId === setId}
-              onPick={() => {
-                setSetId(s.exerciseId);
-                setState(null);
-              }}
-            />
-          );
-        })}
+        {day?.slots.map((s) => (
+          <SetRow
+            key={s.exerciseId}
+            slot={s}
+            dirty={isDirty(s)}
+            checked={s.exerciseId === setId}
+            onPick={() => {
+              setSetId(s.exerciseId);
+              setState(null);
+            }}
+          />
+        ))}
       </fieldset>
 
       {slot && (
@@ -205,13 +203,11 @@ export function UploadForm({ days, initialSet }: { days: UploadDay[]; initialSet
             type="button"
             onClick={submit}
             pending={pending}
-            disabled={filmed.length === 0 || (toSend.length === 0 && changed.length === 0)}
+            disabled={!ready || (sent && !dirty)}
           >
-            {pending ? "Sending…" : label}
+            {pending ? (sent ? "Saving…" : "Sending…") : label}
           </Button>
-          {filmed.length === 0 && (
-            <p className="text-muted mt-2 text-center text-[14px]">Choose a video for a set first.</p>
-          )}
+          {hint && !state && <p className="text-muted mt-2 text-center text-[14px]">{hint}</p>}
         </div>
       </div>
     </div>
@@ -220,13 +216,11 @@ export function UploadForm({ days, initialSet }: { days: UploadDay[]; initialSet
 
 function SetRow({
   slot,
-  line,
   dirty,
   checked,
   onPick,
 }: {
   slot: UploadSlot;
-  line: string;
   dirty: boolean;
   checked: boolean;
   onPick: () => void;
@@ -257,7 +251,8 @@ function SetRow({
         <span className="block text-[17px]">{slot.label}</span>
         {note && <span className={`block text-[14px] ${dirty ? "text-soft" : "text-muted"}`}>{note}</span>}
       </span>
-      <span className="font-display text-[20px] font-bold whitespace-nowrap">{line}</span>
+      {/* Always the sheet's plan; what was lifted goes in the boxes below. */}
+      <span className="font-display text-[20px] font-bold whitespace-nowrap">{slot.line}</span>
     </label>
   );
 }
@@ -267,8 +262,11 @@ function SlotPanel({ slot, values, onChange }: { slot: UploadSlot; values: Draft
   const { start } = useUploads();
   const upload = useUpload(slot.exerciseId);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [playing, setPlaying] = useState(false);
 
   const uploading = isActive(upload);
+  // Play the copy on this phone while it uploads (and right after); the stored one otherwise.
+  const playSrc = upload && upload.stage !== "failed" ? upload.localUrl : (slot.video?.playUrl ?? null);
   const sent = !!slot.video?.sent && (!upload || upload.videoId === slot.video?.id);
   const poster = upload?.posterUrl ?? slot.video?.posterUrl ?? null;
   const fallbackVideo = upload ? null : (slot.video?.videoUrl ?? null);
@@ -291,9 +289,26 @@ function SlotPanel({ slot, values, onChange }: { slot: UploadSlot; values: Draft
       />
 
       <div className="mt-6 flex items-center gap-4">
-        <div className="bg-surface relative aspect-[3/4] w-20 shrink-0 overflow-hidden rounded-xl">
-          <VideoThumb posterUrl={poster} videoUrl={fallbackVideo} />
-        </div>
+        {playSrc ? (
+          <button
+            type="button"
+            onClick={() => setPlaying(true)}
+            aria-label={`Play ${slot.label.toLowerCase()}`}
+            className="group bg-surface relative aspect-[3/4] w-20 shrink-0 overflow-hidden rounded-xl active:scale-[0.97]"
+          >
+            <VideoThumb posterUrl={poster} videoUrl={fallbackVideo} className="transition-opacity group-hover:opacity-80" />
+            <span className="bg-iron/70 absolute inset-0 m-auto flex size-9 items-center justify-center rounded-full">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M7 5v14l12-7z" />
+              </svg>
+            </span>
+          </button>
+        ) : (
+          <div className="bg-surface relative aspect-[3/4] w-20 shrink-0 overflow-hidden rounded-xl">
+            <VideoThumb posterUrl={poster} videoUrl={fallbackVideo} />
+          </div>
+        )}
+        {playing && playSrc && <PreviewPlayer src={playSrc} title={slot.label} onClose={() => setPlaying(false)} />}
         <div className="min-w-0 flex-1">
           {upload || slot.video ? (
             <>
@@ -412,3 +427,27 @@ function NumberBox({
     </div>
   );
 }
+
+/** Full-screen check of a video before sending it: plays the phone's own copy if there is one. */
+function PreviewPlayer({ src, title, onClose }: { src: string; title: string; onClose: () => void }) {
+  return (
+    <div role="dialog" aria-modal="true" aria-label={title} className="bg-iron/95 pt-safe pb-safe fixed inset-0 z-50 flex flex-col">
+      <div className="mx-auto flex w-full max-w-2xl items-center justify-between px-5 py-2">
+        <p className="text-[17px] font-semibold">{title}</p>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          autoFocus
+          className="text-soft hover:text-chalk -mr-2 flex size-11 items-center justify-center active:opacity-70"
+        >
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" strokeLinecap="round" />
+          </svg>
+        </button>
+      </div>
+      <video src={src} controls autoPlay playsInline className="mx-auto min-h-0 w-full max-w-2xl flex-1 object-contain" />
+    </div>
+  );
+}
+

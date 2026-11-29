@@ -15,8 +15,6 @@ function numberOrNull(raw: FormDataEntryValue | null) {
 
 export type SetDetails = {
   videoId: string;
-  /** "Squat, top set", for error messages. */
-  label: string;
   kg: string;
   reps: string;
   rpe: string;
@@ -24,51 +22,47 @@ export type SetDetails = {
 };
 
 /**
- * Saves every filmed set of a day in one go and sends them all to the coach (each
- * shows up for them once its upload has finished). Stays on the Upload screen.
+ * Saves what was lifted and the note for one set's video, and sends it to the coach
+ * if it hasn't been sent. Only once the upload has finished, so the coach never gets
+ * a set that isn't there yet. Stays on the Upload screen.
  */
-export async function saveDay(sets: SetDetails[]): Promise<DetailsState> {
+export async function saveSet(s: SetDetails): Promise<DetailsState> {
   await requireLifter();
-  if (sets.length === 0) return { error: "Choose a video first." };
 
-  const rows = [];
-  for (const s of sets) {
-    const kg = numberOrNull(s.kg);
-    const reps = numberOrNull(s.reps);
-    const rpe = numberOrNull(s.rpe);
-    const note = s.note.trim();
-    if (kg !== null && (!Number.isFinite(kg) || kg < 0 || kg > 1000)) return { error: `${s.label}: weight should be in kg, like 75.` };
-    if (reps !== null && (!Number.isInteger(reps) || reps < 0 || reps > 100)) return { error: `${s.label}: reps should be a whole number.` };
-    if (rpe !== null && (!Number.isFinite(rpe) || rpe < 1 || rpe > 10 || (rpe * 2) % 1 !== 0)) {
-      return { error: `${s.label}: RPE is 1 to 10, in steps of 0.5.` };
-    }
-    if (note.length > 2000) return { error: `${s.label}: keep the note under 2,000 characters.` };
-    rows.push({ id: s.videoId, kg, reps, rpe, note });
+  const kg = numberOrNull(s.kg);
+  const reps = numberOrNull(s.reps);
+  const rpe = numberOrNull(s.rpe);
+  const note = s.note.trim();
+  if (kg !== null && (!Number.isFinite(kg) || kg < 0 || kg > 1000)) return { error: "Weight should be in kg, like 75." };
+  if (reps !== null && (!Number.isInteger(reps) || reps < 0 || reps > 100)) return { error: "Reps should be a whole number." };
+  if (rpe !== null && (!Number.isFinite(rpe) || rpe < 1 || rpe > 10 || (rpe * 2) % 1 !== 0)) {
+    return { error: "RPE is 1 to 10, in steps of 0.5." };
   }
+  if (note.length > 2000) return { error: "Keep the note under 2,000 characters." };
 
   const supabase = await createClient();
-  const { data: existing } = await supabase.from("videos").select("id, sent_at").in("id", rows.map((r) => r.id));
-  const sent = new Map((existing ?? []).map((v) => [v.id, v.sent_at]));
-  const now = new Date().toISOString();
+  const { data: video } = await supabase
+    .from("videos")
+    .select("id, sent_at, uploaded_at")
+    .eq("id", s.videoId)
+    .maybeSingle();
+  if (!video) return { error: "That video is gone. Upload it again." };
+  if (!video.uploaded_at) return { error: "Wait for the upload to finish, then send it." };
 
-  for (const r of rows) {
-    if (!sent.has(r.id)) continue; // replaced or deleted meanwhile
-    const { error } = await supabase
-      .from("videos")
-      .update({
-        actual_kg: r.kg === null ? null : Math.round(r.kg * 10) / 10,
-        actual_reps: r.reps,
-        actual_rpe: r.rpe,
-        lifter_note: r.note || null,
-        ...(sent.get(r.id) ? {} : { sent_at: now }),
-      })
-      .eq("id", r.id);
-    if (error) return { error: "Couldn't save. Try again." };
-  }
+  const { error } = await supabase
+    .from("videos")
+    .update({
+      actual_kg: kg === null ? null : Math.round(kg * 10) / 10,
+      actual_reps: reps,
+      actual_rpe: rpe,
+      lifter_note: note || null,
+      ...(video.sent_at ? {} : { sent_at: new Date().toISOString() }),
+    })
+    .eq("id", s.videoId);
+  if (error) return { error: "Couldn't save. Try again." };
 
   revalidatePath("/", "layout");
-  const n = rows.filter((r) => sent.has(r.id)).length;
-  return { ok: n === 1 ? "Saved and sent to coach." : `Saved ${n} sets and sent them to coach.` };
+  return { ok: video.sent_at ? "Changes saved." : "Sent to coach." };
 }
 
 /** Deletes a video, its files and its review, then goes back to `done`. */

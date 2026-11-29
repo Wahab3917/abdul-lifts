@@ -68,6 +68,10 @@ const worker = {
     headers.set("etag", object.httpEtag);
     headers.set("accept-ranges", "bytes");
     headers.set("cache-control", "private, max-age=3600");
+    // Let the app draw frames from a signed video into a canvas (to repair posters).
+    // The signature still decides who can read the file.
+    headers.set("access-control-allow-origin", "*");
+    headers.set("access-control-expose-headers", "content-range, content-length, accept-ranges, etag");
 
     // A conditional request matched (If-None-Match etc.): R2 returns no body.
     if (request.method === "GET" && !("body" in object)) return new Response(null, { status: 304, headers });

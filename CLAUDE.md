@@ -28,7 +28,7 @@ Package manager is pnpm (npm isn't installed on this machine). Next.js 16 with `
 
 - **Lifter (Abdul):** full read/write on everything.
 - **Coach (Wasiq):** invite-only. Reads everything Abdul shares; writes only reviews (lights, technique score, tags, remark, timestamp markers, idea for next session).
-- **Public (no login):** home page only. Shows Peak bests, bodyweight, height, DOTS, and which days this week are trained. No videos, notes or reviews.
+- **Public (no login):** home page only. Shows Peak bests, bodyweight, height, DOTS, and this week's days and lifts (no filmed or not-started status). No videos, notes or reviews.
 - Enforce all of this with Supabase RLS, not just in the UI.
 
 ## The training spreadsheet

@@ -126,3 +126,21 @@ export function loadableKg(e: Exercise) {
 export function setLabel(e: Exercise) {
   return `${e.name}, ${e.role === "top" ? "top set" : "follow-up"}`;
 }
+
+/** A sheet row for the SheetTable (Day screen accessories, Lift screen Day sheet). */
+export function sheetRow(e: Exercise) {
+  const weight = e.weight_kg === null ? null : Number(e.weight_kg);
+  return {
+    id: e.id,
+    name: e.name,
+    notes: e.notes ? sheetText(e.notes) : null,
+    kg: weight === null ? null : kg(weight),
+    setsReps: `${e.sets ?? "?"} × ${e.reps ?? "?"}`,
+    rpe: e.rpe !== null ? kg(Number(e.rpe)) : (e.rpe_text ?? null),
+    warning:
+      e.flagged && e.weight_raw !== null && weight !== null
+        ? `Sheet says ${kg(Number(e.weight_raw))}. Showing ${kg(weight)}.`
+        : null,
+  };
+}
+

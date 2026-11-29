@@ -49,7 +49,7 @@ export function WeekSection({ week, title, sheet }: { week: CurrentWeek; title: 
           <ul className="mt-2">
             {week.days.map((day, i) => {
               const status = dayStatus(day);
-              const dim = status === "Not started";
+              const dim = !!sheet && status === "Not started";
               const row = (
                 <>
                   <span
@@ -62,7 +62,8 @@ export function WeekSection({ week, title, sheet }: { week: CurrentWeek; title: 
                   <span className={`flex-1 text-[15px] ${dim ? "text-muted" : ""}`}>
                     {day.lifts ?? "Rest"}
                   </span>
-                  <span className="text-muted text-right text-[14px]">{status}</span>
+                  {/* Status is for Abdul only; the public page just lists the days. */}
+                  {sheet && <span className="text-muted text-right text-[14px]">{status}</span>}
                   {sheet && (
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-muted -ml-3 shrink-0" aria-hidden="true">
                       <path d="m9 6 6 6-6 6" />

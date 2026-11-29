@@ -1,25 +1,21 @@
 "use client";
 
-import { ClampedNote } from "@/components/ClampedNote";
+import { SheetTable, type SheetTableRow } from "@/components/SheetTable";
 import { useEffect, useRef, useState } from "react";
 
-export type SheetRow = {
-  id: number;
-  name: string;
-  kg: number | null;
-  /** The sheet's typo value when the weight was flagged (650 for 65). */
-  sheetKg: number | null;
-  setsReps: string;
-  rpe: string | null;
-  notes: string | null;
-  /** The set this video is of. */
-  current: boolean;
-};
-
-const kg = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
-
 /** "Day 1 sheet": slides up over the lower half while the video keeps playing above. */
-export function DaySheet({ title, subtitle, rows }: { title: string; subtitle: string; rows: SheetRow[] }) {
+export function DaySheet({
+  title,
+  subtitle,
+  rows,
+  hideRpe,
+}: {
+  title: string;
+  subtitle: string;
+  rows: SheetTableRow[];
+  /** Every RPE is the same and the subtitle says so. */
+  hideRpe: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const drag = useRef<{ y: number; dy: number } | null>(null);
   const [offset, setOffset] = useState(0);
@@ -90,43 +86,8 @@ export function DaySheet({ title, subtitle, rows }: { title: string; subtitle: s
           </button>
         </div>
 
-        <div className="mx-auto mt-3 w-full max-w-2xl flex-1 overflow-y-auto overscroll-contain px-5">
-          <div className="text-muted grid grid-cols-[1fr_3rem_4.25rem_1.75rem] gap-x-3 sm:grid-cols-[1fr_3.5rem_4.75rem_2.25rem] sm:gap-x-6 px-4 pb-2 text-[14px]">
-            <span>Exercise</span>
-            <span className="text-right">kg</span>
-            <span className="text-right">Sets×reps</span>
-            <span className="text-right">RPE</span>
-          </div>
-          {/* Same table as the Day screen's accessories: one panel, alternating rows. The
-              panel is darker than the sheet behind it; the set being watched gets a chalk edge. */}
-          <div className="bg-iron border-line mb-6 overflow-hidden rounded-2xl border">
-          {rows.map((r) => (
-            <div
-              key={r.id}
-              aria-current={r.current ? "true" : undefined}
-              className={`even:bg-line/45 px-4 py-3.5 ${r.current ? "shadow-[inset_3px_0_0_var(--color-chalk)]" : ""}`}
-            >
-              <div className="grid grid-cols-[1fr_3rem_4.25rem_1.75rem] items-baseline gap-x-3 sm:grid-cols-[1fr_3.5rem_4.75rem_2.25rem] sm:gap-x-6">
-                {/* Notes stay in the name column so they never run under the numbers. */}
-                <div className="min-w-0">
-                  <p className="text-[17px] leading-snug font-semibold">
-                    {r.name}
-                    {r.current && <span className="text-muted ml-2 text-[14px] font-normal">this video</span>}
-                  </p>
-                  {r.notes && <ClampedNote text={r.notes} className="mt-0.5" />}
-                  {r.sheetKg !== null && r.kg !== null && (
-                    <p className="text-red mt-1 text-[15px]">
-                      Sheet says {kg(r.sheetKg)}. Showing {kg(r.kg)}.
-                    </p>
-                  )}
-                </div>
-                <span className="font-display text-right text-[20px] font-bold">{r.kg !== null ? kg(r.kg) : ""}</span>
-                <span className="font-display text-right text-[20px] font-bold">{r.setsReps}</span>
-                <span className="font-display text-muted text-right text-[20px] font-bold">{r.rpe ?? ""}</span>
-              </div>
-            </div>
-          ))}
-          </div>
+        <div className="mx-auto mt-4 w-full max-w-2xl flex-1 overflow-y-auto overscroll-contain px-5 pb-6">
+          <SheetTable rows={rows} on="sheet" hideRpe={hideRpe} />
         </div>
       </section>
     </>

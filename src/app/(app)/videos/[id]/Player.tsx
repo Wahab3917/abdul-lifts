@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePosterRepair } from "@/components/uploads/usePosterRepair";
 import { clock } from "@/lib/time";
 
 export type Marker = { t: number; text: string };
@@ -11,6 +12,7 @@ const SPEEDS = [1, 1.5, 2, 0.5] as const;
 const SKIP_S = 10;
 
 type Props = {
+  videoId: string;
   src: string | null;
   poster: string | null;
   durationS: number | null;
@@ -20,8 +22,9 @@ type Props = {
 };
 
 /** Video with 0.5×–2× speed, 10-second skips, full screen and coach markers. Scrolls with the page. */
-export function Player({ src, poster, durationS, markers, backHref }: Props) {
+export function Player({ videoId, src, poster, durationS, markers, backHref }: Props) {
   const video = useRef<HTMLVideoElement>(null);
+  usePosterRepair(videoId, poster, src);
   const bar = useRef<HTMLDivElement>(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);

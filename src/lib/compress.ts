@@ -25,6 +25,27 @@ function originalType(file: File) {
   return ext === "mov" ? "video/quicktime" : ext === "webm" ? "video/webm" : "video/mp4";
 }
 
+/**
+ * True when a frame is (nearly) all black. Some phone decoders hand back empty frames
+ * when busy; those made black posters, so they're rejected and another moment tried.
+ */
+export function isBlankFrame(source: CanvasImageSource) {
+  const c = document.createElement("canvas");
+  c.width = 24;
+  c.height = 24;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return false;
+  ctx.drawImage(source, 0, 0, 24, 24);
+  const d = ctx.getImageData(0, 0, 24, 24).data;
+  let max = 0;
+  for (let i = 0; i < d.length; i += 4) max = Math.max(max, d[i], d[i + 1], d[i + 2]);
+  return max < 20;
+}
+
+/** Moments to try for a poster: half a second in, then further along. */
+const posterTimes = (duration: number) =>
+  [POSTER_AT_S, 1.5, duration * 0.25, duration * 0.5].filter((t, i, all) => t < duration && all.indexOf(t) === i);
+
 async function canvasToJpeg(canvas: HTMLCanvasElement | OffscreenCanvas) {
   if ("convertToBlob" in canvas) return canvas.convertToBlob({ type: "image/jpeg", quality: 0.8 });
   return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
@@ -84,8 +105,13 @@ async function compress(file: File, onProgress: (p: number) => void): Promise<Pr
   let poster: Blob | null = null;
   try {
     const sink = new mb.CanvasSink(track, { width: even(w * scale), height: even(h * scale), fit: "contain" });
-    const frame = await sink.getCanvas(Math.min(POSTER_AT_S, durationS / 2));
-    if (frame) poster = await canvasToJpeg(frame.canvas);
+    for (const t of posterTimes(durationS)) {
+      const frame = await sink.getCanvas(t);
+      if (frame && !isBlankFrame(frame.canvas)) {
+        poster = await canvasToJpeg(frame.canvas);
+        break;
+      }
+    }
   } catch {
     poster = null;
   }
@@ -105,7 +131,22 @@ async function original(file: File): Promise<PreparedVideo> {
 /** Duration and a poster frame using a plain <video> element (no WebCodecs needed). */
 async function fromVideoElement(file: Blob): Promise<{ durationS: number | null; poster: Blob | null }> {
   const url = URL.createObjectURL(file);
+  try {
+    return await framesFromSrc(url, false);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/** A poster for a stored video (signed Worker link), drawn on this device. */
+export async function posterFromUrl(url: string) {
+  return (await framesFromSrc(url, true)).poster;
+}
+
+async function framesFromSrc(url: string, remote: boolean): Promise<{ durationS: number | null; poster: Blob | null }> {
   const video = document.createElement("video");
+  // Remote files need CORS (the Worker allows it) or the canvas can't be read.
+  if (remote) video.crossOrigin = "anonymous";
   video.muted = true;
   video.playsInline = true;
   video.preload = "auto";
@@ -127,20 +168,22 @@ async function fromVideoElement(file: Blob): Promise<{ durationS: number | null;
   try {
     if (await wait("loadedmetadata")) {
       durationS = Number.isFinite(video.duration) ? video.duration : null;
-      video.currentTime = Math.min(POSTER_AT_S, (durationS ?? 1) / 2);
-      if ((await wait("seeked")) && video.videoWidth) {
+      for (const t of posterTimes(durationS ?? 1)) {
+        video.currentTime = t;
+        if (!(await wait("seeked")) || !video.videoWidth) break;
+        if (isBlankFrame(video)) continue;
         const scale = Math.min(1, MAX_SHORT_SIDE / Math.min(video.videoWidth, video.videoHeight));
         const canvas = document.createElement("canvas");
         canvas.width = even(video.videoWidth * scale);
         canvas.height = even(video.videoHeight * scale);
         canvas.getContext("2d")?.drawImage(video, 0, 0, canvas.width, canvas.height);
         poster = await canvasToJpeg(canvas);
+        break;
       }
     }
   } finally {
     video.removeAttribute("src");
     video.load();
-    URL.revokeObjectURL(url);
   }
   return { durationS, poster };
 }

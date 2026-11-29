@@ -1,9 +1,9 @@
 import { connection } from "next/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ClampedNote } from "@/components/ClampedNote";
+import { SheetTable, sharedRpe as sharedRpeOf } from "@/components/SheetTable";
 import { PageContainer } from "@/components/PageContainer";
-import { accessories, accessoryLine, actualLine, liftsTitle, mainLifts, plannedKg, setLine, sheetText } from "@/lib/sets";
+import { accessories, actualLine, liftsTitle, mainLifts, plannedKg, setLine, sheetRow } from "@/lib/sets";
 import { getWeek, type SetExercise } from "@/lib/training";
 import { signedVideoUrl } from "@/lib/video-urls";
 import { NoteForm } from "./NoteForm";
@@ -23,8 +23,7 @@ export default async function DayPage({ params }: { params: Params }) {
   const lifts = mainLifts(day.exercises);
   const extras = accessories(day.exercises);
   // When every accessory has the same RPE (usually 9), say it once instead of on each row.
-  const rpes = new Set(extras.map((e) => (e.rpe !== null ? String(Number(e.rpe)) : null)));
-  const sharedRpe = extras.length > 1 && rpes.size === 1 ? [...rpes][0] : null;
+  const sharedRpe = sharedRpeOf(extras.map(sheetRow));
   const videos = day.exercises.reduce((sum, e) => sum + e.videoCount, 0);
   const moved = Math.round(plannedKg(day.exercises));
   const weekLabel = week.block.kind === "deload" ? "Deload" : `Week ${week.number}`;
@@ -98,19 +97,9 @@ export default async function DayPage({ params }: { params: Params }) {
               <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </summary>
-          {/* One table: a surface panel with two alternating tones, so every row stands off the page. */}
-          <ol className="bg-surface border-line mt-2 mb-4 overflow-hidden rounded-2xl border">
-            {extras.map((e, i) => (
-              <li key={e.id} className="even:bg-line/45 grid grid-cols-[1.5rem_1fr_auto] items-baseline gap-x-3 px-4 py-3.5">
-                <span className="font-display text-muted text-[18px] font-bold tabular-nums">{i + 1}</span>
-                <span className="text-[17px]">{e.name}</span>
-                <span className="font-display text-[20px] font-bold whitespace-nowrap">
-                  {accessoryLine(e, { rpe: !sharedRpe })}
-                </span>
-                {e.notes && <ClampedNote text={sheetText(e.notes)} className="col-start-2 col-end-4 mt-1" />}
-              </li>
-            ))}
-          </ol>
+          <div className="mt-2 mb-4">
+            <SheetTable rows={extras.map(sheetRow)} hideRpe={!!sharedRpe} />
+          </div>
         </details>
       )}
     </PageContainer>
@@ -140,8 +129,8 @@ function Slot({ label, exercise }: { label: string; exercise: SetExercise | null
           ? {
               id: v.id,
               posterUrl: v.poster_key ? signedVideoUrl(v.poster_key) : null,
-              // No poster (it failed to save): the tile shows a frame from the video itself.
-              videoUrl: v.poster_key ? null : signedVideoUrl(v.r2_key),
+              // Shown as a frame when there's no poster, and used to repair a bad one.
+              videoUrl: signedVideoUrl(v.r2_key),
               durationS: v.duration_s === null ? null : Number(v.duration_s),
             }
           : null

@@ -38,6 +38,7 @@ export default async function UploadPage({ searchParams }: { searchParams: Searc
               durationS: e.video.duration_s === null ? null : Number(e.video.duration_s),
               posterUrl: e.video.poster_key ? signedVideoUrl(e.video.poster_key) : null,
               videoUrl: e.video.poster_key ? null : signedVideoUrl(e.video.r2_key),
+              playUrl: signedVideoUrl(e.video.r2_key),
               actualKg: e.video.actual_kg === null ? null : Number(e.video.actual_kg),
               actualReps: e.video.actual_reps,
               actualRpe: e.video.actual_rpe === null ? null : Number(e.video.actual_rpe),

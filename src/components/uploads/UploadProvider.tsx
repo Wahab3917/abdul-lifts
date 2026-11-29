@@ -8,7 +8,7 @@ import { prepareVideo } from "@/lib/compress";
 // around the app. Closing the tab (or iOS freezing a backgrounded Safari) stops
 // them; the beforeunload prompt guards against closing by accident.
 
-export type UploadStage = "starting" | "compressing" | "uploading" | "finishing" | "done" | "failed";
+export type UploadStage = "starting" | "waiting" | "compressing" | "uploading" | "finishing" | "done" | "failed";
 
 export type Upload = {
   exerciseId: number;
@@ -21,6 +21,8 @@ export type Upload = {
   error: string | null;
   posterUrl: string | null;
   durationS: number | null;
+  /** The picked file, playable at once on this phone (before and after the upload). */
+  localUrl: string;
 };
 
 /** What Abdul typed for a set but hasn't saved yet. Kept as typed (strings). */
@@ -60,6 +62,8 @@ export function uploadStatus(u: Upload) {
   switch (u.stage) {
     case "starting":
       return "Starting…";
+    case "waiting":
+      return "Waiting for the other video to shrink. Keep the app open.";
     case "compressing":
       return `Shrinking the video, ${pct}. Keep the app open.`;
     case "uploading":
@@ -106,7 +110,11 @@ export function UploadProvider({ children }: { children: React.ReactNode }) {
   const clearDrafts = useCallback((ids: number[]) => {
     setDrafts((d) => Object.fromEntries(Object.entries(d).filter(([k]) => !ids.includes(Number(k)))));
   }, []);
+  // Object URLs (posters, local copies) to free when the app closes.
   const posters = useRef<string[]>([]);
+  // Phones have few video decoders: shrinking several videos at once gave black
+  // posters and failed conversions. They shrink one at a time; uploads still overlap.
+  const compressQueue = useRef<Promise<unknown>>(Promise.resolve());
 
   const update = useCallback((exerciseId: number, patch: Partial<Upload>) => {
     setUploads((list) => list.map((u) => (u.exerciseId === exerciseId ? { ...u, ...patch } : u)));
@@ -114,17 +122,34 @@ export function UploadProvider({ children }: { children: React.ReactNode }) {
 
   const start = useCallback(
     (file: File, exerciseId: number, label: string) => {
+      const localUrl = URL.createObjectURL(file);
+      posters.current.push(localUrl);
       setUploads((list) => [
         ...list.filter((u) => u.exerciseId !== exerciseId),
-        { exerciseId, label, videoId: null, stage: "starting", progress: 0, error: null, posterUrl: null, durationS: null },
+        {
+          exerciseId,
+          label,
+          videoId: null,
+          stage: "starting",
+          progress: 0,
+          error: null,
+          posterUrl: null,
+          durationS: null,
+          localUrl,
+        },
       ]);
 
       void (async () => {
         try {
           const { id } = await postJson<{ id: string }>("/api/uploads", { exerciseId });
-          update(exerciseId, { videoId: id, stage: "compressing" });
+          update(exerciseId, { videoId: id, stage: "waiting" });
 
-          const prepared = await prepareVideo(file, (p) => update(exerciseId, { progress: p }));
+          const turn = compressQueue.current.then(() => {
+            update(exerciseId, { stage: "compressing", progress: 0 });
+            return prepareVideo(file, (p) => update(exerciseId, { progress: p }));
+          });
+          compressQueue.current = turn.catch(() => undefined);
+          const prepared = await turn;
           const posterUrl = prepared.poster ? URL.createObjectURL(prepared.poster) : null;
           if (posterUrl) posters.current.push(posterUrl);
           update(exerciseId, { stage: "uploading", progress: 0, posterUrl, durationS: prepared.durationS });

@@ -3,11 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageContainer } from "@/components/PageContainer";
 import { SheetWarning } from "@/components/SheetWarning";
-import { actualLine, kg, mainLifts, setLabel, setLine, sheetText } from "@/lib/sets";
+import { actualLine, kg, mainLifts, setLabel, setLine, sheetRow, sheetText } from "@/lib/sets";
 import { createClient } from "@/lib/supabase/server";
 import { getWeek, type SetExercise } from "@/lib/training";
 import { signedVideoUrl } from "@/lib/video-urls";
-import { DaySheet, type SheetRow } from "./DaySheet";
+import { DaySheet } from "./DaySheet";
+import { sharedRpe } from "@/components/SheetTable";
 import { DeleteVideo } from "./DeleteVideo";
 import { Player, type Marker } from "./Player";
 
@@ -61,19 +62,17 @@ export default async function LiftPage({ params }: { params: Params }) {
     exercise?.sets ?? null,
   );
 
-  const rows: SheetRow[] = (day?.exercises ?? [])
+  const rows = (day?.exercises ?? [])
     .slice()
     .sort((a, b) => a.position - b.position)
-    .map((e) => ({
-      id: e.id,
-      name: e.name,
-      kg: e.weight_kg === null ? null : Number(e.weight_kg),
-      sheetKg: e.flagged && e.weight_raw !== null ? Number(e.weight_raw) : null,
-      setsReps: `${e.sets ?? "?"}×${e.reps ?? "?"}`,
-      rpe: e.rpe !== null ? String(Number(e.rpe)) : e.rpe_text,
-      notes: e.notes ? sheetText(e.notes) : null,
-      current: e.id === exercise?.id,
-    }));
+    .map((e) => ({ ...sheetRow(e), current: e.id === exercise?.id }));
+  const rpeForAll = sharedRpe(rows);
+  // Said once above the table instead of on every row.
+  const rpeNote = rpeForAll
+    ? rows.every((r) => r.rpe !== null)
+      ? `All at RPE ${rpeForAll}`
+      : `Accessories at RPE ${rpeForAll}`
+    : null;
   const block = week
     ? week.block.kind === "deload"
       ? `Deload ${week.block.number}`
@@ -82,7 +81,7 @@ export default async function LiftPage({ params }: { params: Params }) {
 
   return (
     <>
-      <Player src={src} poster={poster} durationS={video.duration_s === null ? null : Number(video.duration_s)} markers={markers} backHref={dayHref} />
+      <Player videoId={video.id} src={src} poster={poster} durationS={video.duration_s === null ? null : Number(video.duration_s)} markers={markers} backHref={dayHref} />
 
       <PageContainer>
         <h1 className="mt-6 text-[22px] font-semibold">{exercise ? setLabel(exercise) : "Video"}</h1>
@@ -140,7 +139,19 @@ export default async function LiftPage({ params }: { params: Params }) {
           >
             <span>
               <span className="text-muted block text-[15px]">{other.role === "top" ? "Top set" : "Follow-up"}</span>
-              <span className="font-display block text-[24px] leading-tight font-bold">{setLine(other)}</span>
+              <span className="font-display block text-[24px] leading-tight font-bold">
+                {/* What was lifted, as on the Day screen; the plan until it's filled in. */}
+                {(other.video &&
+                  actualLine(
+                    {
+                      actual_kg: other.video.actual_kg === null ? null : Number(other.video.actual_kg),
+                      actual_reps: other.video.actual_reps,
+                      actual_rpe: other.video.actual_rpe === null ? null : Number(other.video.actual_rpe),
+                    },
+                    other.sets,
+                  )) ||
+                  setLine(other)}
+              </span>
             </span>
             <span className="text-soft flex items-center gap-1 text-[15px]">
               {other.video ? "Watch" : "Add video"}
@@ -163,7 +174,7 @@ export default async function LiftPage({ params }: { params: Params }) {
           <DeleteVideo videoId={video.id} done={dayHref} />
         </div>
 
-        {day && block && <DaySheet title={`Day ${day.number} sheet`} subtitle={`${block}. The video keeps playing.`} rows={rows} />}
+        {day && block && <DaySheet title={`Day ${day.number} sheet`} subtitle={`${block}.${rpeNote ? ` ${rpeNote}.` : ""}`} rows={rows} hideRpe={!!rpeForAll} />}
       </PageContainer>
     </>
   );

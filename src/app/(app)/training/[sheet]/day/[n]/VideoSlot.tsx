@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { isActive, uploadStatus, useUpload } from "@/components/uploads/UploadProvider";
 import { VideoThumb } from "@/components/VideoThumb";
+import { usePosterRepair } from "@/components/uploads/usePosterRepair";
 import { clock } from "@/lib/time";
 
 type Props = {
@@ -22,6 +23,7 @@ type Props = {
 export function VideoSlot({ exerciseId, label, line, video, unfinishedUpload }: Props) {
   const upload = useUpload(exerciseId);
   const uploading = isActive(upload);
+  usePosterRepair(video?.id ?? null, video?.posterUrl ?? null, video?.videoUrl ?? null);
   const tile = "bg-surface relative flex aspect-[9/8] items-center justify-center overflow-hidden rounded-2xl";
   const caption = (
     <>
