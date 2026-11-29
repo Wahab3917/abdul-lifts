@@ -9,7 +9,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Abdul Lifts",
     short_name: "Abdul Lifts",
-    description: "Abdul's powerlifting training, filmed and reviewed.",
+    description: "Powerlifting training, filmed and coached.",
     start_url: "/",
     scope: "/",
     display: "standalone",

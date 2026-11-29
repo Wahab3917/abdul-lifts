@@ -24,7 +24,7 @@ const siteUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: "Abdul Lifts",
-  description: "Abdul's powerlifting training, filmed and reviewed.",
+  description: "Powerlifting training, filmed and coached.",
   applicationName: "Abdul Lifts",
   // iPhone "Add to Home Screen": full screen, the page runs under the status bar
   // (screens already pad for the notch with safe-area insets).
@@ -35,9 +35,9 @@ export const metadata: Metadata = {
     url: "/",
     siteName: "Abdul Lifts",
     title: "Abdul Lifts",
-    description: "Abdul's powerlifting training, filmed and reviewed.",
+    description: "Powerlifting training, filmed and coached.",
   },
-  twitter: { card: "summary_large_image", title: "Abdul Lifts", description: "Abdul's powerlifting training, filmed and reviewed." },
+  twitter: { card: "summary", title: "Abdul Lifts", description: "Powerlifting training, filmed and coached." },
 };
 
 export const viewport: Viewport = {
