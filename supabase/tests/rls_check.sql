@@ -87,8 +87,9 @@ begin
   if (h->'week'->>'number')::int <> 2 or (h->'week'->>'weeks_in_block')::int <> 1 then
     raise exception 'FAIL public_home week: %', h->'week';
   end if;
-  if (h->'week'->'days'->0->>'filmed')::int <> 1 or (h->'week'->'days'->0->>'total')::int <> 2 then
-    raise exception 'FAIL public_home day counts: %', h->'week'->'days';
+  if (h->'week'->'days'->0->>'filmed')::int <> 0 or (h->'week'->'days'->0->>'reviewed')::int <> 0
+     or (h->'week'->'days'->0->>'total')::int <> 2 then
+    raise exception 'FAIL public_home shows status to anon: %', h->'week'->'days';
   end if;
   if h::text like '%private note%' or h::text like '%.mp4%' or h::text like '%58.5%' then
     raise exception 'FAIL public_home leaks private data: %', h;
@@ -102,6 +103,13 @@ reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true),
        set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', true);
 set local role authenticated;
+
+do $$ begin
+  if (public.public_home()->'week'->'days'->0->>'filmed')::int <> 1 then
+    raise exception 'FAIL public_home hides counts from signed-in users';
+  end if;
+  raise notice 'PASS public_home counts for signed-in users only';
+end $$;
 
 do $$ begin
   if (select count(*) from public.videos where r2_key in ('sent.mp4', 'unsent.mp4', 'uploading.mp4')) <> 1 then

@@ -70,5 +70,6 @@ export async function deleteVideo(videoId: string, done: string) {
   await requireLifter();
   await deleteVideos([videoId]);
   revalidatePath("/", "layout");
-  redirect(done);
+  // Only back to a page of this app, never to another site.
+  redirect(/^\/(?![\/\\])/.test(done) ? done : "/home");
 }
