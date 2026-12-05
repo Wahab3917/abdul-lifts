@@ -58,16 +58,16 @@ Everything below is the running app on a phone.
 
 <table>
   <tr>
-    <td align="center" width="25%"><img src="docs/screenshots/01-home.png" alt="Home"><br><b>Home</b><br><sub>Training maxes, total and the week at a glance</sub></td>
-    <td align="center" width="25%"><img src="docs/screenshots/02-week.png" alt="Training week"><br><b>Training week</b><br><sub>The current week in red, with each day's status</sub></td>
-    <td align="center" width="25%"><img src="docs/screenshots/03-day.png" alt="Day"><br><b>Day</b><br><sub>Every set with its video, lights and plan</sub></td>
-    <td align="center" width="25%"><img src="docs/screenshots/04-lift.png" alt="Lift with video"><br><b>Lift</b><br><sub>Player with 10 second skip, speeds and full screen</sub></td>
+    <td align="center" valign="top" width="25%"><img src="docs/screenshots/01-home.png" alt="Home"><br><b>Home</b><br><sub>Training maxes, total and the week at a glance</sub></td>
+    <td align="center" valign="top" width="25%"><img src="docs/screenshots/02-week.png" alt="Training week"><br><b>Training week</b><br><sub>The current week in red, with each day's status</sub></td>
+    <td align="center" valign="top" width="25%"><img src="docs/screenshots/03-day.png" alt="Day"><br><b>Day</b><br><sub>Every set with its video, lights and plan</sub></td>
+    <td align="center" valign="top" width="25%"><img src="docs/screenshots/04-lift.png" alt="Lift with video"><br><b>Lift</b><br><sub>Player with 10 second skip, speeds and full screen</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/05-review.png" alt="Coach review on a lift"><br><b>Coach review</b><br><sub>Lights, score, tags and timestamped markers</sub></td>
-    <td align="center"><img src="docs/screenshots/06-peaks.png" alt="Peaks"><br><b>Peaks</b><br><sub>Planned attempts, results and bests</sub></td>
-    <td align="center"><img src="docs/screenshots/07-upload.png" alt="Upload"><br><b>Upload</b><br><sub>Pick a set, add numbers, send to coach</sub></td>
-    <td align="center"><img src="docs/screenshots/08-public-home.png" alt="Public home"><br><b>Public home</b><br><sub>What a visitor sees without logging in</sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/05-review.png" alt="Coach review on a lift"><br><b>Coach review</b><br><sub>Lights, score, tags and timestamped markers</sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/06-peaks.png" alt="Peaks"><br><b>Peaks</b><br><sub>Planned attempts, results and bests</sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/07-upload.png" alt="Upload"><br><b>Upload</b><br><sub>Pick a set, add numbers, send to coach</sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/08-public-home.png" alt="Public home"><br><b>Public home</b><br><sub>What a visitor sees without logging in</sub></td>
   </tr>
 </table>
 
@@ -77,8 +77,8 @@ The coach's accounts are private, so these are the approved designs the screens 
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="docs/screenshots/coach-queue.png" alt="Coach review queue design" width="300"><br><b>Review queue</b></td>
-    <td align="center" width="50%"><img src="design/Coach%20review.png" alt="Coach review screen design" width="300"><br><b>Review a lift</b></td>
+    <td align="center" valign="top" width="50%"><img src="docs/screenshots/coach-queue.png" alt="Coach review queue design" width="300"><br><b>Review queue</b></td>
+    <td align="center" valign="top" width="50%"><img src="design/Coach%20review.png" alt="Coach review screen design" width="300"><br><b>Review a lift</b></td>
   </tr>
 </table>
 
@@ -90,18 +90,23 @@ The coach's accounts are private, so these are the approved designs the screens 
 ## How it works
 
 ```mermaid
-flowchart LR
-  subgraph Phone
-    A[Film a set] --> B[Compress to 720p<br/>WebCodecs + poster frame]
-  end
-  B -- presigned PUT --> R2[(Cloudflare R2)]
-  B -- row + complete --> API[Next.js on Vercel]
-  API <--> DB[(Supabase Postgres<br/>row-level security)]
-  Sheet[Coach's spreadsheet<br/>Dropbox link] -- daily cron or Sync --> API
-  C[Coach's browser] --> API
-  API -- signed, expiring link --> C
-  C -- Range requests --> W[Cloudflare Worker]
-  W --> R2
+%%{init: {"flowchart": {"nodeSpacing": 70, "rankSpacing": 90, "padding": 24, "curve": "basis"}}}%%
+flowchart TB
+  Phone["Lifter's phone<br/>films, compresses to 720p<br/>and draws a poster frame"]
+  Sheet["Coach's spreadsheet<br/>Dropbox link"]
+  API["Next.js on Vercel"]
+  DB[("Supabase Postgres<br/>row-level security")]
+  R2[("Cloudflare R2<br/>video storage")]
+  W["Cloudflare Worker<br/>checks the signature"]
+  C["Coach's browser"]
+
+  Phone -->|"(1) create row, then confirm"| API
+  Phone -->|"(2) presigned PUT<br/>video and poster"| R2
+  Sheet -->|"daily cron or Sync"| API
+  API <-->|"every read and write"| DB
+  API -->|"(3) signed, expiring link"| C
+  C -->|"(4) plays with<br/>Range requests"| W
+  W -->|"reads the file"| R2
 ```
 
 **The video path.** The phone makes the video row through `/api/uploads`, compresses the file with [mediabunny](https://mediabunny.dev) (WebCodecs, about 720p) and draws a poster frame. It then asks for presigned URLs from `/api/uploads/[id]/urls` and PUTs the video and poster straight to R2, so the file never goes through the server. `/api/uploads/[id]/complete` confirms the file is in storage and only then marks the video as uploaded. A finished upload replaces the older video for that set.
@@ -233,7 +238,3 @@ This is a personal project, so I'm not looking for feature requests. Bug reports
 ## License
 
 [MIT](LICENSE). Use it, change it, learn from it.
-
----
-
-<p align="center">Built by <a href="https://github.com/Wahab3917">Abdul Wahab</a>.</p>
