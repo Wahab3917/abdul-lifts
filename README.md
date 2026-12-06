@@ -77,8 +77,8 @@ The coach's accounts are private, so these are the approved designs the screens 
 
 <table>
   <tr>
-    <td align="center" valign="top" width="50%"><img src="docs/screenshots/coach-queue.png" alt="Coach review queue design" width="300"><br><b>Review queue</b></td>
-    <td align="center" valign="top" width="50%"><img src="design/Coach%20review.png" alt="Coach review screen design" width="300"><br><b>Review a lift</b></td>
+    <td align="center" valign="top" width="50%"><img src="docs/screenshots/coach-queue.png" alt="Coach review queue design" width="182"><br><b>Review queue</b></td>
+    <td align="center" valign="top" width="50%"><img src="design/Coach%20review.png" alt="Coach review screen design" width="182"><br><b>Review a lift</b></td>
   </tr>
 </table>
 
@@ -90,23 +90,18 @@ The coach's accounts are private, so these are the approved designs the screens 
 ## How it works
 
 ```mermaid
-%%{init: {"flowchart": {"nodeSpacing": 70, "rankSpacing": 90, "padding": 24, "curve": "basis"}}}%%
-flowchart TB
-  Phone["Lifter's phone<br/>films, compresses to 720p<br/>and draws a poster frame"]
-  Sheet["Coach's spreadsheet<br/>Dropbox link"]
-  API["Next.js on Vercel"]
-  DB[("Supabase Postgres<br/>row-level security")]
-  R2[("Cloudflare R2<br/>video storage")]
-  W["Cloudflare Worker<br/>checks the signature"]
-  C["Coach's browser"]
-
-  Phone -->|"(1) create row, then confirm"| API
-  Phone -->|"(2) presigned PUT<br/>video and poster"| R2
-  Sheet -->|"daily cron or Sync"| API
-  API <-->|"every read and write"| DB
-  API -->|"(3) signed, expiring link"| C
-  C -->|"(4) plays with<br/>Range requests"| W
-  W -->|"reads the file"| R2
+flowchart LR
+  subgraph Phone
+    A[Film a set] --> B[Compress to 720p<br/>WebCodecs + poster frame]
+  end
+  B -- presigned PUT --> R2[(Cloudflare R2)]
+  B -- row + complete --> API[Next.js on Vercel]
+  API <--> DB[(Supabase Postgres<br/>row-level security)]
+  Sheet[Coach's spreadsheet<br/>Dropbox link] -- daily cron or Sync --> API
+  C[Coach's browser] --> API
+  API -- signed, expiring link --> C
+  C -- Range requests --> W[Cloudflare Worker]
+  W --> R2
 ```
 
 **The video path.** The phone makes the video row through `/api/uploads`, compresses the file with [mediabunny](https://mediabunny.dev) (WebCodecs, about 720p) and draws a poster frame. It then asks for presigned URLs from `/api/uploads/[id]/urls` and PUTs the video and poster straight to R2, so the file never goes through the server. `/api/uploads/[id]/complete` confirms the file is in storage and only then marks the video as uploaded. A finished upload replaces the older video for that set.
